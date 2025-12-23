@@ -46,7 +46,7 @@ interface AppContextType {
 
 const defaultUser: UserProfile = {
   id: '#89201-JKL',
-  fullName: 'Jon Smith',
+  fullName: 'Ahmed Noamany',
   phoneNumber: '+1 (555) 012-3456',
   age: 32,
   bloodType: 'O+',
