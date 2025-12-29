@@ -17,6 +17,7 @@ import HistoryPage from "./pages/HistoryPage";
 import SettingsPage from "./pages/SettingsPage";
 import SafetyPage from "./pages/SafetyPage";
 import PrivacyPolicyPage from "./pages/PrivacyPolicyPage";
+import AuthPage from "./pages/AuthPage";
 import NotFound from "./pages/NotFound";
 
 const queryClient = new QueryClient();
@@ -40,6 +41,7 @@ const App = () => (
             <Route path="/settings" element={<SettingsPage />} />
             <Route path="/safety" element={<SafetyPage />} />
             <Route path="/privacy" element={<PrivacyPolicyPage />} />
+            <Route path="/auth" element={<AuthPage />} />
             {/* ADD ALL CUSTOM ROUTES ABOVE THE CATCH-ALL "*" ROUTE */}
             <Route path="*" element={<NotFound />} />
           </Routes>
