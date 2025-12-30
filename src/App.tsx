@@ -6,7 +6,7 @@ import { BrowserRouter, Routes, Route } from "react-router-dom";
 import { AppProvider } from "@/context/AppContext";
 
 // Pages
-import SplashPage from "./pages/SplashPage";
+// SplashPage removed - app starts with AuthPage
 import HomePage from "./pages/HomePage";
 import EmergencyPage from "./pages/EmergencyPage";
 import MedicalIdPage from "./pages/MedicalIdPage";
@@ -30,7 +30,7 @@ const App = () => (
         <Sonner />
         <BrowserRouter>
           <Routes>
-            <Route path="/" element={<SplashPage />} />
+            <Route path="/" element={<AuthPage />} />
             <Route path="/home" element={<HomePage />} />
             <Route path="/emergency" element={<EmergencyPage />} />
             <Route path="/medical-id" element={<MedicalIdPage />} />
