@@ -1,12 +1,14 @@
-import { useState } from 'react';
+import { useState, useRef, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { ChevronLeft, Check, Camera, Pencil, Phone, ChevronDown, Save, Trash2, Plus } from 'lucide-react';
+import { ChevronLeft, Check, Camera, Pencil, Phone, Save, Plus, Loader2 } from 'lucide-react';
 import Layout from '@/components/Layout';
 import UserAvatar from '@/components/UserAvatar';
 import { useApp } from '@/context/AppContext';
 import { Button } from '@/components/ui/button';
 import { Switch } from '@/components/ui/switch';
 import { useToast } from '@/hooks/use-toast';
+import { useImageUpload } from '@/hooks/useImageUpload';
+import { supabase } from '@/integrations/supabase/client';
 import {
   Select,
   SelectContent,
@@ -30,6 +32,10 @@ const EditProfilePage = () => {
   const navigate = useNavigate();
   const { toast } = useToast();
   const { user, setUser, language, setLanguage } = useApp();
+  const { uploadAvatar, uploading } = useImageUpload();
+  const fileInputRef = useRef<HTMLInputElement>(null);
+  const [userId, setUserId] = useState<string | null>(null);
+  const [avatarUrl, setAvatarUrl] = useState(user.avatar);
   
   const [formData, setFormData] = useState({
     fullName: user.fullName,
@@ -41,10 +47,47 @@ const EditProfilePage = () => {
     medicalConditions: user.medicalConditions,
   });
 
+  // Get current user ID
+  useEffect(() => {
+    supabase.auth.getSession().then(({ data: { session } }) => {
+      if (session?.user) {
+        setUserId(session.user.id);
+      }
+    });
+  }, []);
+
+  const handleAvatarClick = () => {
+    fileInputRef.current?.click();
+  };
+
+  const handleFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+
+    if (!userId) {
+      toast({
+        title: "خطأ",
+        description: "يجب تسجيل الدخول أولاً لرفع الصورة",
+        variant: "destructive",
+      });
+      return;
+    }
+
+    const url = await uploadAvatar(file, userId);
+    if (url) {
+      setAvatarUrl(url);
+      setUser({
+        ...user,
+        avatar: url,
+      });
+    }
+  };
+
   const handleSave = () => {
     setUser({
       ...user,
       ...formData,
+      avatar: avatarUrl,
     });
     toast({
       title: "Changes saved",
@@ -98,12 +141,29 @@ const EditProfilePage = () => {
           {/* Avatar Section */}
           <div className="flex flex-col items-center mb-8 fade-in">
             <div className="relative">
-              <UserAvatar src={user.avatar} name={user.fullName} size="xl" />
-              <button className="absolute bottom-0 right-0 w-8 h-8 bg-primary rounded-full flex items-center justify-center text-primary-foreground shadow-lg">
-                <Camera className="w-4 h-4" />
+              <UserAvatar src={avatarUrl} name={user.fullName} size="xl" />
+              <button 
+                onClick={handleAvatarClick}
+                disabled={uploading}
+                className="absolute bottom-0 right-0 w-10 h-10 bg-primary rounded-full flex items-center justify-center text-primary-foreground shadow-lg hover:bg-primary/90 transition-colors disabled:opacity-50"
+              >
+                {uploading ? (
+                  <Loader2 className="w-5 h-5 animate-spin" />
+                ) : (
+                  <Camera className="w-5 h-5" />
+                )}
               </button>
+              <input
+                ref={fileInputRef}
+                type="file"
+                accept="image/*"
+                onChange={handleFileChange}
+                className="hidden"
+              />
             </div>
-            <p className="text-muted-foreground text-sm mt-3">Tap to change photo</p>
+            <p className="text-muted-foreground text-sm mt-3">
+              {uploading ? 'جاري رفع الصورة...' : 'Tap to change photo'}
+            </p>
           </div>
 
           {/* Personal Details */}
