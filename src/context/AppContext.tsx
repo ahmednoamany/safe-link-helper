@@ -1,4 +1,5 @@
-import React, { createContext, useContext, useState, ReactNode } from 'react';
+import React, { createContext, useContext, useState, ReactNode, useEffect } from 'react';
+import { supabase } from '@/integrations/supabase/client';
 
 export interface UserProfile {
   id: string;
@@ -42,6 +43,7 @@ interface AppContextType {
   setEmergencyStartTime: (time: Date | null) => void;
   language: 'en' | 'ar';
   setLanguage: (lang: 'en' | 'ar') => void;
+  loadUserProfile: () => Promise<void>;
 }
 
 const defaultUser: UserProfile = {
@@ -94,6 +96,47 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
   const [emergencyStartTime, setEmergencyStartTime] = useState<Date | null>(null);
   const [language, setLanguage] = useState<'en' | 'ar'>('en');
 
+  const loadUserProfile = async () => {
+    const { data: { session } } = await supabase.auth.getSession();
+    if (!session?.user) return;
+
+    const { data: profile } = await supabase
+      .from('profiles')
+      .select('*')
+      .eq('user_id', session.user.id)
+      .single();
+
+    if (profile) {
+      setUser(prev => ({
+        ...prev,
+        id: profile.id,
+        fullName: profile.full_name || prev.fullName,
+        phoneNumber: profile.phone || prev.phoneNumber,
+        avatar: profile.avatar_url || prev.avatar,
+        preferredLanguage: profile.language || prev.preferredLanguage,
+      }));
+      if (profile.language === 'ar') {
+        setLanguage('ar');
+      }
+    }
+  };
+
+  // Load profile when auth state changes
+  useEffect(() => {
+    const { data: { subscription } } = supabase.auth.onAuthStateChange((event, session) => {
+      if (session?.user) {
+        setTimeout(() => {
+          loadUserProfile();
+        }, 0);
+      }
+    });
+
+    // Initial load
+    loadUserProfile();
+
+    return () => subscription.unsubscribe();
+  }, []);
+
   return (
     <AppContext.Provider
       value={{
@@ -109,6 +152,7 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
         setEmergencyStartTime,
         language,
         setLanguage,
+        loadUserProfile,
       }}
     >
       {children}

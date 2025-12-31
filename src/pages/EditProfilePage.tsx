@@ -83,15 +83,39 @@ const EditProfilePage = () => {
     }
   };
 
-  const handleSave = () => {
+  const handleSave = async () => {
+    // Update local state
     setUser({
       ...user,
       ...formData,
       avatar: avatarUrl,
     });
+
+    // Save to database if logged in
+    if (userId) {
+      const { error } = await supabase
+        .from('profiles')
+        .update({
+          full_name: formData.fullName,
+          phone: formData.phoneNumber,
+          avatar_url: avatarUrl,
+          language: formData.preferredLanguage.includes('Arabic') ? 'ar' : 'en',
+        })
+        .eq('user_id', userId);
+
+      if (error) {
+        toast({
+          title: "خطأ",
+          description: "فشل حفظ البيانات",
+          variant: "destructive",
+        });
+        return;
+      }
+    }
+
     toast({
-      title: "Changes saved",
-      description: "Your profile has been updated successfully.",
+      title: "تم الحفظ",
+      description: "تم تحديث ملفك الشخصي بنجاح.",
     });
     navigate(-1);
   };
