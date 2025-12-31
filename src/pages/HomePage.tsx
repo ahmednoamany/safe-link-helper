@@ -1,4 +1,4 @@
-import { useState, useRef, useCallback, useEffect } from 'react';
+import { useState, useCallback, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Bell, MapPin, Mic, Navigation, Plus, LogIn, MessageSquare } from 'lucide-react';
 import Layout from '@/components/Layout';
@@ -13,12 +13,8 @@ const HomePage = () => {
   const navigate = useNavigate();
   const { toast } = useToast();
   const { user, contacts, setIsEmergencyActive, setEmergencyStartTime } = useApp();
-  const [isHolding, setIsHolding] = useState(false);
-  const [holdProgress, setHoldProgress] = useState(0);
   const [isLoggedIn, setIsLoggedIn] = useState(false);
   const [userLocation, setUserLocation] = useState<{ lat: number; lng: number } | null>(null);
-  const holdTimerRef = useRef<NodeJS.Timeout | null>(null);
-  const progressTimerRef = useRef<NodeJS.Timeout | null>(null);
 
   const { sendEmergencySMS, loading: smsLoading } = useSendSMS();
   const { requestPermission, sendEmergencyNotification, permission } = useNotifications();
@@ -75,38 +71,11 @@ const HomePage = () => {
     navigate('/emergency');
   }, [contacts, user.fullName, userLocation, sendEmergencySMS, sendEmergencyNotification, setIsEmergencyActive, setEmergencyStartTime, navigate]);
 
-  const startHold = useCallback(() => {
-    setIsHolding(true);
-    setHoldProgress(0);
-
-    // Progress animation - 3 seconds hold
-    const duration = 3000;
-    const interval = 16;
-    const steps = duration / interval;
-    let currentStep = 0;
-
-    progressTimerRef.current = setInterval(() => {
-      currentStep++;
-      setHoldProgress((currentStep / steps) * 100);
-    }, interval);
-
-    holdTimerRef.current = setTimeout(() => {
-      setIsHolding(false);
-      setHoldProgress(0);
-      triggerEmergency();
-    }, duration);
+  // Trigger SOS immediately on click
+  const handleSOSClick = useCallback(() => {
+    triggerEmergency();
   }, [triggerEmergency]);
 
-  const endHold = useCallback(() => {
-    if (holdTimerRef.current) {
-      clearTimeout(holdTimerRef.current);
-    }
-    if (progressTimerRef.current) {
-      clearInterval(progressTimerRef.current);
-    }
-    setIsHolding(false);
-    setHoldProgress(0);
-  }, []);
 
   const handleManualSMS = async () => {
     const contactsWithPhone = contacts.filter(c => c.phone);
@@ -179,44 +148,15 @@ const HomePage = () => {
         {/* SOS Button */}
         <div className="flex flex-col items-center mb-8 slide-up" style={{ animationDelay: '0.2s' }}>
           <button
-            className={`sos-button w-44 h-44 flex flex-col items-center justify-center transition-transform ${
-              isHolding ? 'scale-95' : ''
-            }`}
-            onMouseDown={startHold}
-            onMouseUp={endHold}
-            onMouseLeave={endHold}
-            onTouchStart={startHold}
-            onTouchEnd={endHold}
+            className="sos-button w-44 h-44 flex flex-col items-center justify-center transition-transform active:scale-95"
+            onClick={handleSOSClick}
           >
-            {/* Progress ring */}
-            {isHolding && (
-              <svg className="absolute inset-0 w-full h-full -rotate-90">
-                <circle
-                  cx="50%"
-                  cy="50%"
-                  r="48%"
-                  fill="none"
-                  stroke="rgba(255,255,255,0.3)"
-                  strokeWidth="4"
-                />
-                <circle
-                  cx="50%"
-                  cy="50%"
-                  r="48%"
-                  fill="none"
-                  stroke="white"
-                  strokeWidth="4"
-                  strokeDasharray={`${holdProgress * 2.76} 276`}
-                  className="transition-all"
-                />
-              </svg>
-            )}
             <MapPin className="w-10 h-10 mb-2" />
             <span className="text-3xl font-bold">SOS</span>
-            <span className="text-sm opacity-80">HOLD</span>
+            <span className="text-sm opacity-80">اضغط</span>
           </button>
           <p className="text-center text-muted-foreground mt-6 max-w-xs">
-            Press and hold to alert emergency contacts and services immediately.
+            اضغط لتنبيه جهات الاتصال الطارئة فوراً.
           </p>
         </div>
 

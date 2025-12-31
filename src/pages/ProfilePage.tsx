@@ -3,11 +3,22 @@ import { Settings, ChevronRight, User, Bell, Shield, HelpCircle, LogOut, Pencil 
 import Layout from '@/components/Layout';
 import UserAvatar from '@/components/UserAvatar';
 import { useApp } from '@/context/AppContext';
+import { supabase } from '@/integrations/supabase/client';
+import { useToast } from '@/hooks/use-toast';
+
 const ProfilePage = () => {
   const navigate = useNavigate();
-  const {
-    user
-  } = useApp();
+  const { toast } = useToast();
+  const { user } = useApp();
+
+  const handleLogout = async () => {
+    await supabase.auth.signOut();
+    toast({
+      title: "تم تسجيل الخروج",
+      description: "تم تسجيل خروجك بنجاح",
+    });
+    navigate('/auth');
+  };
   const menuItems = [{
     icon: Pencil,
     label: 'Edit Profile',
@@ -71,7 +82,7 @@ const ProfilePage = () => {
         </div>
 
         {/* Logout Button */}
-        <button onClick={() => navigate('/')} className="w-full flex items-center justify-center gap-2 mt-6 py-4 text-sos font-medium hover:bg-sos/10 rounded-2xl transition-colors fade-in" style={{
+        <button onClick={handleLogout} className="w-full flex items-center justify-center gap-2 mt-6 py-4 text-sos font-medium hover:bg-sos/10 rounded-2xl transition-colors fade-in" style={{
         animationDelay: '0.3s'
       }}>
           <LogOut className="w-5 h-5" />
