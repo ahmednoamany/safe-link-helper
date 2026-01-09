@@ -8,25 +8,24 @@ import { useSendSMS } from '@/hooks/useSendSMS';
 import { useNotifications } from '@/hooks/useNotifications';
 import { useGeolocation } from '@/hooks/useGeolocation';
 import { useToast } from '@/hooks/use-toast';
+import { useTranslation } from '@/lib/translations';
 
 const HomePage = () => {
   const navigate = useNavigate();
   const { toast } = useToast();
-  const { user, contacts, setIsEmergencyActive, setEmergencyStartTime } = useApp();
+  const { user, contacts, setIsEmergencyActive, setEmergencyStartTime, language } = useApp();
+  const { t } = useTranslation(language);
+  const isRTL = language === 'ar';
 
   const { sendEmergencySMS, loading: smsLoading } = useSendSMS();
   const { requestPermission, sendEmergencyNotification, permission } = useNotifications();
   const { location, loading: locationLoading, error: locationError, refresh: refreshLocation, requestPermission: requestLocationPermission } = useGeolocation(true);
 
   const triggerEmergency = useCallback(async () => {
-    // Set emergency state
     setIsEmergencyActive(true);
     setEmergencyStartTime(new Date());
-
-    // Send notification
     sendEmergencyNotification();
 
-    // Send SMS to all contacts with phone numbers
     const contactsWithPhone = contacts.filter(c => c.phone);
     if (contactsWithPhone.length > 0) {
       await sendEmergencySMS(
@@ -36,17 +35,15 @@ const HomePage = () => {
       );
     } else {
       toast({
-        title: "لا توجد جهات اتصال",
-        description: "أضف جهات اتصال طوارئ أولاً",
+        title: isRTL ? "لا توجد جهات اتصال" : "No contacts",
+        description: isRTL ? "أضف جهات اتصال طوارئ أولاً" : "Add emergency contacts first",
         variant: "destructive",
       });
     }
 
-    // Navigate to emergency page
     navigate('/emergency');
-  }, [contacts, user.fullName, location, sendEmergencySMS, sendEmergencyNotification, setIsEmergencyActive, setEmergencyStartTime, navigate, toast]);
+  }, [contacts, user.fullName, location, sendEmergencySMS, sendEmergencyNotification, setIsEmergencyActive, setEmergencyStartTime, navigate, toast, isRTL]);
 
-  // Trigger SOS immediately on click
   const handleSOSClick = useCallback(() => {
     triggerEmergency();
   }, [triggerEmergency]);
@@ -55,8 +52,8 @@ const HomePage = () => {
     const contactsWithPhone = contacts.filter(c => c.phone);
     if (contactsWithPhone.length === 0) {
       toast({
-        title: "لا توجد جهات اتصال",
-        description: "أضف رقم هاتف لجهات الاتصال أولاً",
+        title: isRTL ? "لا توجد جهات اتصال" : "No contacts",
+        description: isRTL ? "أضف رقم هاتف لجهات الاتصال أولاً" : "Add phone numbers first",
         variant: "destructive",
       });
       return;
@@ -79,12 +76,12 @@ const HomePage = () => {
 
   return (
     <Layout>
-      <div className="page-container px-6 pt-6">
+      <div className="page-container px-6 pt-6" dir={isRTL ? 'rtl' : 'ltr'}>
         {/* Header */}
         <div className="flex justify-between items-start mb-6 fade-in">
           <div>
             <p className="text-xs text-muted-foreground tracking-widest uppercase mb-1">
-              مرحباً بك
+              {t('welcomeBack')}
             </p>
             <h1 className="text-2xl font-bold text-foreground">{user.fullName}</h1>
           </div>
@@ -105,17 +102,17 @@ const HomePage = () => {
           style={{ animationDelay: '0.1s' }}
         >
           <span className={`w-2.5 h-2.5 rounded-full ${location ? 'bg-success' : locationLoading ? 'bg-warning animate-pulse' : 'bg-destructive'}`} />
-          <span className="text-sm text-muted-foreground flex-1 text-right">
+          <span className="text-sm text-muted-foreground flex-1">
             {location 
-              ? `موقعك: ${location.lat.toFixed(4)}, ${location.lng.toFixed(4)}`
+              ? `${t('yourLocation')}: ${location.lat.toFixed(4)}, ${location.lng.toFixed(4)}`
               : locationLoading 
-                ? 'جاري تحديد الموقع...' 
-                : 'اضغط لتفعيل GPS'
+                ? t('gettingLocation')
+                : t('tapToEnableGPS')
             }
           </span>
           {location && (
             <span className="text-xs text-success">
-              دقة: {location.accuracy?.toFixed(0)}م
+              {t('accuracy')}: {location.accuracy?.toFixed(0)}m
             </span>
           )}
         </button>
@@ -128,22 +125,22 @@ const HomePage = () => {
           >
             <MapPin className="w-10 h-10 mb-2" />
             <span className="text-3xl font-bold">SOS</span>
-            <span className="text-sm opacity-80">اضغط</span>
+            <span className="text-sm opacity-80">{isRTL ? 'اضغط' : 'Press'}</span>
           </button>
           <p className="text-center text-muted-foreground mt-6 max-w-xs">
-            اضغط لتنبيه جهات الاتصال الطارئة فوراً مع موقعك.
+            {t('pressForEmergency')}
           </p>
         </div>
 
         {/* Emergency Contacts */}
         <div className="fade-in" style={{ animationDelay: '0.3s' }}>
           <div className="flex justify-between items-center mb-4">
-            <h2 className="text-lg font-bold text-foreground">جهات اتصال الطوارئ</h2>
+            <h2 className="text-lg font-bold text-foreground">{t('emergencyContacts')}</h2>
             <button 
               onClick={() => navigate('/contacts')}
               className="text-primary text-sm font-medium hover:underline"
             >
-              إدارة
+              {t('manage')}
             </button>
           </div>
           <div className="space-y-3">
@@ -153,12 +150,12 @@ const HomePage = () => {
               ))
             ) : (
               <div className="text-center py-8 bg-secondary/30 rounded-2xl">
-                <p className="text-muted-foreground mb-2">لا توجد جهات اتصال</p>
+                <p className="text-muted-foreground mb-2">{t('noContacts')}</p>
                 <button 
                   onClick={() => navigate('/contacts')}
                   className="text-primary text-sm font-medium hover:underline"
                 >
-                  إضافة جهة اتصال
+                  {t('addContact')}
                 </button>
               </div>
             )}

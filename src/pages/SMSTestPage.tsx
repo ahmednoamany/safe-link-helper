@@ -4,6 +4,8 @@ import { ChevronLeft, Send, AlertCircle, CheckCircle, Loader2 } from 'lucide-rea
 import Layout from '@/components/Layout';
 import { Button } from '@/components/ui/button';
 import { supabase } from '@/integrations/supabase/client';
+import { useApp } from '@/context/AppContext';
+import { useTranslation } from '@/lib/translations';
 
 interface TestResult {
   success: boolean;
@@ -14,8 +16,14 @@ interface TestResult {
 
 const SMSTestPage = () => {
   const navigate = useNavigate();
+  const { language } = useApp();
+  const { t } = useTranslation(language);
+  const isRTL = language === 'ar';
+  
   const [phoneNumber, setPhoneNumber] = useState('');
-  const [testMessage, setTestMessage] = useState('رسالة اختبارية من تطبيق RescueLink 🧪');
+  const [testMessage, setTestMessage] = useState(
+    isRTL ? 'رسالة اختبارية من تطبيق RescueLink 🧪' : 'Test message from RescueLink 🧪'
+  );
   const [loading, setLoading] = useState(false);
   const [result, setResult] = useState<TestResult | null>(null);
 
@@ -23,8 +31,10 @@ const SMSTestPage = () => {
     if (!phoneNumber.trim()) {
       setResult({
         success: false,
-        message: 'يرجى إدخال رقم الهاتف',
-        details: 'أدخل رقم هاتف صالح بصيغة دولية مثل: +201234567890',
+        message: isRTL ? 'يرجى إدخال رقم الهاتف' : 'Please enter phone number',
+        details: isRTL 
+          ? 'أدخل رقم هاتف صالح بصيغة دولية مثل: +201234567890'
+          : 'Enter a valid phone number in international format like: +201234567890',
       });
       return;
     }
@@ -33,8 +43,6 @@ const SMSTestPage = () => {
     setResult(null);
 
     try {
-      console.log('Testing SMS to:', phoneNumber);
-      
       const { data, error } = await supabase.functions.invoke('send-sms', {
         body: { 
           to: phoneNumber.trim(), 
@@ -42,26 +50,15 @@ const SMSTestPage = () => {
         },
       });
 
-      console.log('SMS Test Response:', { data, error });
-
       if (error) {
-        // Parse edge function error
-        let errorDetails = error.message;
         let statusCode = 500;
-
-        // Try to extract status code from error
-        if (error.message.includes('401')) {
-          statusCode = 401;
-        } else if (error.message.includes('400')) {
-          statusCode = 400;
-        } else if (error.message.includes('500')) {
-          statusCode = 500;
-        }
+        if (error.message.includes('401')) statusCode = 401;
+        else if (error.message.includes('400')) statusCode = 400;
 
         setResult({
           success: false,
-          message: `خطأ ${statusCode}`,
-          details: errorDetails,
+          message: `${isRTL ? 'خطأ' : 'Error'} ${statusCode}`,
+          details: error.message,
           status: statusCode,
         });
         return;
@@ -70,28 +67,26 @@ const SMSTestPage = () => {
       if (data?.success) {
         setResult({
           success: true,
-          message: 'تم إرسال الرسالة بنجاح! ✅',
+          message: t('sentSuccess'),
           details: `SID: ${data.sid}`,
           status: 200,
         });
       } else {
-        // Handle application-level errors from the function
-        const errorMessage = data?.error || 'خطأ غير معروف';
+        const errorMessage = data?.error || (isRTL ? 'خطأ غير معروف' : 'Unknown error');
         const hint = data?.hint || '';
         
         setResult({
           success: false,
-          message: 'فشل الإرسال',
+          message: t('sendFailed'),
           details: `${errorMessage}${hint ? '\n\n💡 ' + hint : ''}`,
           status: data?.status || 500,
         });
       }
     } catch (err: any) {
-      console.error('SMS Test Error:', err);
       setResult({
         success: false,
-        message: 'خطأ في الاتصال',
-        details: err.message || 'تعذر الاتصال بالخادم',
+        message: t('connectionError'),
+        details: err.message || (isRTL ? 'تعذر الاتصال بالخادم' : 'Could not connect to server'),
         status: 0,
       });
     } finally {
@@ -101,75 +96,64 @@ const SMSTestPage = () => {
 
   return (
     <Layout>
-      <div className="page-container">
+      <div className="page-container" dir={isRTL ? 'rtl' : 'ltr'}>
         {/* Header */}
         <div className="page-header justify-between">
           <button
             onClick={() => navigate(-1)}
             className="icon-button text-foreground hover:bg-secondary"
           >
-            <ChevronLeft className="w-6 h-6" />
+            <ChevronLeft className={`w-6 h-6 ${isRTL ? 'rotate-180' : ''}`} />
           </button>
-          <h1 className="text-lg font-semibold text-foreground">اختبار SMS</h1>
+          <h1 className="text-lg font-semibold text-foreground">{t('smsTestTitle')}</h1>
           <div className="w-10" />
         </div>
 
         <div className="px-6 space-y-6">
           {/* Info Card */}
           <div className="bg-primary/10 rounded-2xl p-4">
-            <h3 className="font-semibold text-foreground mb-2">🔧 اختبار إعدادات Twilio</h3>
-            <p className="text-sm text-muted-foreground">
-              استخدم هذه الصفحة لاختبار إرسال رسالة SMS دون تفعيل حالة الطوارئ.
-              سيظهر لك سبب الخطأ بالتفصيل.
-            </p>
+            <h3 className="font-semibold text-foreground mb-2">🔧 {t('twilioSettings')}</h3>
+            <p className="text-sm text-muted-foreground">{t('testSmsDesc')}</p>
           </div>
 
           {/* Phone Input */}
           <div>
             <label className="text-sm text-muted-foreground mb-2 block">
-              رقم الهاتف (بالصيغة الدولية)
+              {t('phoneInternational')}
             </label>
             <input
               type="tel"
               value={phoneNumber}
               onChange={(e) => setPhoneNumber(e.target.value)}
-              className="input-field text-left"
+              className="input-field"
               placeholder="+201234567890"
               dir="ltr"
             />
-            <p className="text-xs text-muted-foreground mt-1">
-              مثال: +201234567890 أو +966501234567
-            </p>
           </div>
 
           {/* Message Input */}
           <div>
             <label className="text-sm text-muted-foreground mb-2 block">
-              نص الرسالة
+              {t('messageText')}
             </label>
             <textarea
               value={testMessage}
               onChange={(e) => setTestMessage(e.target.value)}
               className="input-field min-h-[100px] resize-none"
-              placeholder="اكتب رسالة الاختبار..."
             />
           </div>
 
           {/* Send Button */}
-          <Button
-            onClick={handleTestSMS}
-            disabled={loading}
-            className="w-full h-12"
-          >
+          <Button onClick={handleTestSMS} disabled={loading} className="w-full h-12">
             {loading ? (
               <>
                 <Loader2 className="w-5 h-5 mr-2 animate-spin" />
-                جاري الإرسال...
+                {t('sending')}
               </>
             ) : (
               <>
                 <Send className="w-5 h-5 mr-2" />
-                إرسال رسالة اختبارية
+                {t('sendTestMessage')}
               </>
             )}
           </Button>
@@ -210,44 +194,37 @@ const SMSTestPage = () => {
 
           {/* Troubleshooting Guide */}
           <div className="bg-secondary/50 rounded-2xl p-4 space-y-3">
-            <h3 className="font-semibold text-foreground">🔍 دليل استكشاف الأخطاء</h3>
+            <h3 className="font-semibold text-foreground">🔍 {t('troubleshootingGuide')}</h3>
             
             <div className="space-y-2 text-sm">
               <div className="p-2 bg-background rounded-lg">
-                <p className="font-medium text-destructive">خطأ 401 - Authentication Error</p>
-                <p className="text-muted-foreground">
-                  بيانات اعتماد Twilio غير صحيحة. تأكد من:
-                </p>
+                <p className="font-medium text-destructive">{t('error401')}</p>
+                <p className="text-muted-foreground">{t('error401Desc')}</p>
                 <ul className="list-disc list-inside text-muted-foreground mt-1 space-y-1">
-                  <li>TWILIO_ACCOUNT_SID يبدأ بـ <code className="bg-secondary px-1 rounded">AC</code></li>
-                  <li>TWILIO_AUTH_TOKEN هو Auth Token وليس API Key</li>
+                  <li>{t('error401Tip1')}</li>
+                  <li>{t('error401Tip2')}</li>
                 </ul>
               </div>
 
               <div className="p-2 bg-background rounded-lg">
-                <p className="font-medium text-warning">خطأ 400 - Bad Request</p>
-                <p className="text-muted-foreground">
-                  رقم الهاتف غير صالح أو رقم المرسل غير مفعل.
-                </p>
+                <p className="font-medium text-warning">{t('error400')}</p>
+                <p className="text-muted-foreground">{t('error400Desc')}</p>
               </div>
 
               <div className="p-2 bg-background rounded-lg">
-                <p className="font-medium text-muted-foreground">خطأ 500 - Server Error</p>
-                <p className="text-muted-foreground">
-                  مشكلة في الخادم. تحقق من إعدادات الـ Secrets.
-                </p>
+                <p className="font-medium text-muted-foreground">{t('error500')}</p>
+                <p className="text-muted-foreground">{t('error500Desc')}</p>
               </div>
             </div>
           </div>
 
-          {/* Twilio Console Link */}
           <a
             href="https://console.twilio.com"
             target="_blank"
             rel="noopener noreferrer"
             className="block text-center text-primary text-sm font-medium hover:underline"
           >
-            افتح لوحة تحكم Twilio ↗
+            {t('openTwilioConsole')}
           </a>
         </div>
       </div>

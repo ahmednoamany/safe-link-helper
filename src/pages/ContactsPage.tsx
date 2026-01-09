@@ -6,6 +6,7 @@ import UserAvatar from '@/components/UserAvatar';
 import { useApp, EmergencyContact } from '@/context/AppContext';
 import { Button } from '@/components/ui/button';
 import { useToast } from '@/hooks/use-toast';
+import { useTranslation } from '@/lib/translations';
 import {
   Dialog,
   DialogContent,
@@ -28,7 +29,10 @@ import {
 const ContactsPage = () => {
   const navigate = useNavigate();
   const { toast } = useToast();
-  const { contacts, setContacts } = useApp();
+  const { contacts, setContacts, language } = useApp();
+  const { t } = useTranslation(language);
+  const isRTL = language === 'ar';
+  
   const [isDialogOpen, setIsDialogOpen] = useState(false);
   const [newContact, setNewContact] = useState({
     name: '',
@@ -39,8 +43,8 @@ const ContactsPage = () => {
   const handleAddContact = () => {
     if (!newContact.name || !newContact.phone) {
       toast({
-        title: "Missing information",
-        description: "Please fill in name and phone number.",
+        title: isRTL ? "معلومات ناقصة" : "Missing information",
+        description: isRTL ? "يرجى ملء الاسم ورقم الهاتف" : "Please fill in name and phone number.",
         variant: "destructive",
       });
       return;
@@ -60,16 +64,16 @@ const ContactsPage = () => {
     setNewContact({ name: '', relationship: '', phone: '' });
     setIsDialogOpen(false);
     toast({
-      title: "Contact added",
-      description: `${newContact.name} has been added to your emergency contacts.`,
+      title: isRTL ? "تمت الإضافة" : "Contact added",
+      description: isRTL ? `تمت إضافة ${newContact.name} إلى جهات اتصال الطوارئ` : `${newContact.name} has been added.`,
     });
   };
 
   const handleDeleteContact = (id: string) => {
     setContacts(contacts.filter((c) => c.id !== id));
     toast({
-      title: "Contact removed",
-      description: "The contact has been removed from your emergency list.",
+      title: isRTL ? "تم الحذف" : "Contact removed",
+      description: isRTL ? "تم حذف جهة الاتصال" : "Contact has been removed.",
     });
   };
 
@@ -82,23 +86,23 @@ const ContactsPage = () => {
       }))
     );
     toast({
-      title: "Primary contact updated",
-      description: "This contact is now your primary emergency contact.",
+      title: isRTL ? "تم التحديث" : "Primary updated",
+      description: isRTL ? "تم تعيين جهة الاتصال الأساسية" : "Primary contact updated.",
     });
   };
 
   return (
     <Layout>
-      <div className="page-container">
+      <div className="page-container" dir={isRTL ? 'rtl' : 'ltr'}>
         {/* Header */}
         <div className="page-header justify-between">
           <button
             onClick={() => navigate(-1)}
             className="icon-button text-foreground hover:bg-secondary"
           >
-            <ChevronLeft className="w-6 h-6" />
+            <ChevronLeft className={`w-6 h-6 ${isRTL ? 'rotate-180' : ''}`} />
           </button>
-          <h1 className="text-lg font-semibold text-foreground">جهات اتصال الطوارئ</h1>
+          <h1 className="text-lg font-semibold text-foreground">{t('emergencyContactsTitle')}</h1>
           <Dialog open={isDialogOpen} onOpenChange={setIsDialogOpen}>
             <DialogTrigger asChild>
               <button className="icon-button text-primary hover:bg-primary/10">
@@ -107,41 +111,42 @@ const ContactsPage = () => {
             </DialogTrigger>
             <DialogContent className="max-w-sm mx-4">
               <DialogHeader>
-                <DialogTitle>إضافة جهة اتصال</DialogTitle>
+                <DialogTitle>{t('addContact')}</DialogTitle>
               </DialogHeader>
               <div className="space-y-4 mt-4">
                 <div>
-                  <label className="text-sm text-muted-foreground mb-1 block">الاسم</label>
+                  <label className="text-sm text-muted-foreground mb-1 block">{t('name')}</label>
                   <input
                     type="text"
                     value={newContact.name}
                     onChange={(e) => setNewContact({ ...newContact, name: e.target.value })}
                     className="input-field"
-                    placeholder="محمد أحمد"
+                    placeholder={isRTL ? "محمد أحمد" : "John Doe"}
                   />
                 </div>
                 <div>
-                  <label className="text-sm text-muted-foreground mb-1 block">العلاقة</label>
+                  <label className="text-sm text-muted-foreground mb-1 block">{t('relationship')}</label>
                   <input
                     type="text"
                     value={newContact.relationship}
                     onChange={(e) => setNewContact({ ...newContact, relationship: e.target.value })}
                     className="input-field"
-                    placeholder="مثال: زوجة، طبيب، صديق"
+                    placeholder={isRTL ? "مثال: زوجة، طبيب، صديق" : "e.g., Wife, Doctor"}
                   />
                 </div>
                 <div>
-                  <label className="text-sm text-muted-foreground mb-1 block">رقم الهاتف</label>
+                  <label className="text-sm text-muted-foreground mb-1 block">{t('phoneNumber')}</label>
                   <input
                     type="tel"
                     value={newContact.phone}
                     onChange={(e) => setNewContact({ ...newContact, phone: e.target.value })}
                     className="input-field"
-                    placeholder="+966 5x xxx xxxx"
+                    placeholder="+20 123 456 7890"
+                    dir="ltr"
                   />
                 </div>
                 <Button onClick={handleAddContact} className="w-full">
-                  إضافة جهة الاتصال
+                  {t('addContact')}
                 </Button>
               </div>
             </DialogContent>
@@ -154,11 +159,11 @@ const ContactsPage = () => {
               <div className="w-20 h-20 bg-secondary rounded-full flex items-center justify-center mx-auto mb-4">
                 <Phone className="w-10 h-10 text-muted-foreground" />
               </div>
-              <h3 className="text-lg font-semibold text-foreground mb-2">لا توجد جهات اتصال</h3>
-              <p className="text-muted-foreground mb-4">أضف جهات اتصال للطوارئ</p>
+              <h3 className="text-lg font-semibold text-foreground mb-2">{t('noContacts')}</h3>
+              <p className="text-muted-foreground mb-4">{t('addEmergencyContact')}</p>
               <Button onClick={() => setIsDialogOpen(true)}>
                 <Plus className="w-4 h-4 mr-2" />
-                إضافة جهة اتصال
+                {t('addContact')}
               </Button>
             </div>
           ) : (
@@ -183,14 +188,14 @@ const ContactsPage = () => {
                     )}
                   </div>
                   <p className="text-sm text-muted-foreground">{contact.relationship}</p>
-                  <p className="text-xs text-muted-foreground">{contact.phone}</p>
+                  <p className="text-xs text-muted-foreground" dir="ltr">{contact.phone}</p>
                 </div>
                 <div className="flex items-center gap-2">
                   {!contact.isPrimary && (
                     <button
                       onClick={() => handleSetPrimary(contact.id)}
                       className="icon-button text-muted-foreground hover:text-warning hover:bg-warning/10"
-                      title="Set as primary"
+                      title={t('setPrimary')}
                     >
                       <Star className="w-5 h-5" />
                     </button>
@@ -209,18 +214,18 @@ const ContactsPage = () => {
                     </AlertDialogTrigger>
                     <AlertDialogContent className="max-w-sm mx-4">
                       <AlertDialogHeader>
-                        <AlertDialogTitle>حذف جهة الاتصال؟</AlertDialogTitle>
+                        <AlertDialogTitle>{t('removeContact')}</AlertDialogTitle>
                         <AlertDialogDescription>
-                          سيتم حذف {contact.name} من جهات اتصال الطوارئ.
+                          {t('removeContactDesc').replace('from', contact.name)}
                         </AlertDialogDescription>
                       </AlertDialogHeader>
                       <AlertDialogFooter>
-                        <AlertDialogCancel>إلغاء</AlertDialogCancel>
+                        <AlertDialogCancel>{t('cancel')}</AlertDialogCancel>
                         <AlertDialogAction
                           onClick={() => handleDeleteContact(contact.id)}
                           className="bg-sos hover:bg-sos/90"
                         >
-                          حذف
+                          {t('remove')}
                         </AlertDialogAction>
                       </AlertDialogFooter>
                     </AlertDialogContent>
