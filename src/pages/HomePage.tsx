@@ -1,53 +1,22 @@
-import { useState, useCallback, useEffect } from 'react';
+import { useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Bell, MapPin, Mic, Navigation, Plus, LogIn, MessageSquare } from 'lucide-react';
+import { Bell, MapPin, Navigation, Plus, MessageSquare } from 'lucide-react';
 import Layout from '@/components/Layout';
 import ContactCard from '@/components/ContactCard';
 import { useApp } from '@/context/AppContext';
 import { useSendSMS } from '@/hooks/useSendSMS';
 import { useNotifications } from '@/hooks/useNotifications';
-import { supabase } from '@/integrations/supabase/client';
+import { useGeolocation } from '@/hooks/useGeolocation';
 import { useToast } from '@/hooks/use-toast';
 
 const HomePage = () => {
   const navigate = useNavigate();
   const { toast } = useToast();
   const { user, contacts, setIsEmergencyActive, setEmergencyStartTime } = useApp();
-  const [isLoggedIn, setIsLoggedIn] = useState(false);
-  const [userLocation, setUserLocation] = useState<{ lat: number; lng: number } | null>(null);
 
   const { sendEmergencySMS, loading: smsLoading } = useSendSMS();
   const { requestPermission, sendEmergencyNotification, permission } = useNotifications();
-
-  // Check authentication status
-  useEffect(() => {
-    const { data: { subscription } } = supabase.auth.onAuthStateChange((event, session) => {
-      setIsLoggedIn(!!session?.user);
-    });
-
-    supabase.auth.getSession().then(({ data: { session } }) => {
-      setIsLoggedIn(!!session?.user);
-    });
-
-    return () => subscription.unsubscribe();
-  }, []);
-
-  // Get user location
-  useEffect(() => {
-    if (navigator.geolocation) {
-      navigator.geolocation.getCurrentPosition(
-        (position) => {
-          setUserLocation({
-            lat: position.coords.latitude,
-            lng: position.coords.longitude,
-          });
-        },
-        (error) => {
-          console.log('Location error:', error);
-        }
-      );
-    }
-  }, []);
+  const { location, loading: locationLoading, error: locationError, refresh: refreshLocation, requestPermission: requestLocationPermission } = useGeolocation(true);
 
   const triggerEmergency = useCallback(async () => {
     // Set emergency state
@@ -63,19 +32,24 @@ const HomePage = () => {
       await sendEmergencySMS(
         contactsWithPhone.map(c => ({ name: c.name, phone: c.phone })),
         user.fullName,
-        userLocation || undefined
+        location || undefined
       );
+    } else {
+      toast({
+        title: "لا توجد جهات اتصال",
+        description: "أضف جهات اتصال طوارئ أولاً",
+        variant: "destructive",
+      });
     }
 
     // Navigate to emergency page
     navigate('/emergency');
-  }, [contacts, user.fullName, userLocation, sendEmergencySMS, sendEmergencyNotification, setIsEmergencyActive, setEmergencyStartTime, navigate]);
+  }, [contacts, user.fullName, location, sendEmergencySMS, sendEmergencyNotification, setIsEmergencyActive, setEmergencyStartTime, navigate, toast]);
 
   // Trigger SOS immediately on click
   const handleSOSClick = useCallback(() => {
     triggerEmergency();
   }, [triggerEmergency]);
-
 
   const handleManualSMS = async () => {
     const contactsWithPhone = contacts.filter(c => c.phone);
@@ -91,8 +65,16 @@ const HomePage = () => {
     await sendEmergencySMS(
       contactsWithPhone.map(c => ({ name: c.name, phone: c.phone })),
       user.fullName,
-      userLocation || undefined
+      location || undefined
     );
+  };
+
+  const handleLocationClick = () => {
+    if (locationError) {
+      requestLocationPermission();
+    } else {
+      refreshLocation();
+    }
   };
 
   return (
@@ -102,19 +84,11 @@ const HomePage = () => {
         <div className="flex justify-between items-start mb-6 fade-in">
           <div>
             <p className="text-xs text-muted-foreground tracking-widest uppercase mb-1">
-              Welcome back
+              مرحباً بك
             </p>
             <h1 className="text-2xl font-bold text-foreground">{user.fullName}</h1>
           </div>
           <div className="flex gap-2">
-            {!isLoggedIn && (
-              <button 
-                onClick={() => navigate('/auth')}
-                className="icon-button bg-primary text-primary-foreground hover:bg-primary/90"
-              >
-                <LogIn className="w-5 h-5" />
-              </button>
-            )}
             <button 
               onClick={() => permission !== 'granted' ? requestPermission() : null}
               className={`icon-button ${permission === 'granted' ? 'bg-success/10 text-success' : 'bg-secondary hover:bg-secondary/80'}`}
@@ -124,26 +98,27 @@ const HomePage = () => {
           </div>
         </div>
 
-        {/* Login Prompt */}
-        {!isLoggedIn && (
-          <div className="bg-primary/10 rounded-2xl p-4 mb-6 fade-in">
-            <p className="text-sm text-foreground mb-2">سجل دخولك للاستفادة من جميع المميزات</p>
-            <button 
-              onClick={() => navigate('/auth')}
-              className="text-primary font-medium text-sm hover:underline"
-            >
-              تسجيل الدخول أو إنشاء حساب ←
-            </button>
-          </div>
-        )}
-
         {/* GPS Status */}
-        <div className="flex items-center gap-2 mb-8 fade-in" style={{ animationDelay: '0.1s' }}>
-          <span className={`w-2.5 h-2.5 rounded-full ${userLocation ? 'bg-success' : 'bg-warning animate-pulse'}`} />
-          <span className="text-sm text-muted-foreground">
-            {userLocation ? 'GPS Signal Active' : 'Getting location...'}
+        <button 
+          onClick={handleLocationClick}
+          className="flex items-center gap-2 mb-8 fade-in w-full p-3 rounded-xl bg-secondary/50 hover:bg-secondary transition-colors" 
+          style={{ animationDelay: '0.1s' }}
+        >
+          <span className={`w-2.5 h-2.5 rounded-full ${location ? 'bg-success' : locationLoading ? 'bg-warning animate-pulse' : 'bg-destructive'}`} />
+          <span className="text-sm text-muted-foreground flex-1 text-right">
+            {location 
+              ? `موقعك: ${location.lat.toFixed(4)}, ${location.lng.toFixed(4)}`
+              : locationLoading 
+                ? 'جاري تحديد الموقع...' 
+                : 'اضغط لتفعيل GPS'
+            }
           </span>
-        </div>
+          {location && (
+            <span className="text-xs text-success">
+              دقة: {location.accuracy?.toFixed(0)}م
+            </span>
+          )}
+        </button>
 
         {/* SOS Button */}
         <div className="flex flex-col items-center mb-8 slide-up" style={{ animationDelay: '0.2s' }}>
@@ -156,31 +131,46 @@ const HomePage = () => {
             <span className="text-sm opacity-80">اضغط</span>
           </button>
           <p className="text-center text-muted-foreground mt-6 max-w-xs">
-            اضغط لتنبيه جهات الاتصال الطارئة فوراً.
+            اضغط لتنبيه جهات الاتصال الطارئة فوراً مع موقعك.
           </p>
         </div>
 
         {/* Emergency Contacts */}
         <div className="fade-in" style={{ animationDelay: '0.3s' }}>
           <div className="flex justify-between items-center mb-4">
-            <h2 className="text-lg font-bold text-foreground">Emergency Contacts</h2>
+            <h2 className="text-lg font-bold text-foreground">جهات اتصال الطوارئ</h2>
             <button 
               onClick={() => navigate('/contacts')}
               className="text-primary text-sm font-medium hover:underline"
             >
-              Manage
+              إدارة
             </button>
           </div>
           <div className="space-y-3">
-            {contacts.map((contact) => (
-              <ContactCard key={contact.id} contact={contact} />
-            ))}
+            {contacts.length > 0 ? (
+              contacts.map((contact) => (
+                <ContactCard key={contact.id} contact={contact} />
+              ))
+            ) : (
+              <div className="text-center py-8 bg-secondary/30 rounded-2xl">
+                <p className="text-muted-foreground mb-2">لا توجد جهات اتصال</p>
+                <button 
+                  onClick={() => navigate('/contacts')}
+                  className="text-primary text-sm font-medium hover:underline"
+                >
+                  إضافة جهة اتصال
+                </button>
+              </div>
+            )}
           </div>
         </div>
 
         {/* Quick Actions */}
         <div className="flex justify-center gap-4 mt-8 pb-8 fade-in" style={{ animationDelay: '0.4s' }}>
-          <button className="w-14 h-14 rounded-2xl bg-primary/10 flex items-center justify-center hover:bg-primary/20 transition-colors">
+          <button 
+            onClick={() => navigate('/contacts')}
+            className="w-14 h-14 rounded-2xl bg-primary/10 flex items-center justify-center hover:bg-primary/20 transition-colors"
+          >
             <Plus className="w-6 h-6 text-primary" />
           </button>
           <button 
@@ -190,7 +180,10 @@ const HomePage = () => {
           >
             <MessageSquare className="w-6 h-6 text-sos" />
           </button>
-          <button className="w-14 h-14 rounded-2xl bg-warning/10 flex items-center justify-center hover:bg-warning/20 transition-colors">
+          <button 
+            onClick={handleLocationClick}
+            className="w-14 h-14 rounded-2xl bg-warning/10 flex items-center justify-center hover:bg-warning/20 transition-colors"
+          >
             <Navigation className="w-6 h-6 text-warning" />
           </button>
         </div>

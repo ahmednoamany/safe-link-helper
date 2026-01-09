@@ -98,7 +98,7 @@ const ContactsPage = () => {
           >
             <ChevronLeft className="w-6 h-6" />
           </button>
-          <h1 className="text-lg font-semibold text-foreground">Emergency Contacts</h1>
+          <h1 className="text-lg font-semibold text-foreground">جهات اتصال الطوارئ</h1>
           <Dialog open={isDialogOpen} onOpenChange={setIsDialogOpen}>
             <DialogTrigger asChild>
               <button className="icon-button text-primary hover:bg-primary/10">
@@ -107,41 +107,41 @@ const ContactsPage = () => {
             </DialogTrigger>
             <DialogContent className="max-w-sm mx-4">
               <DialogHeader>
-                <DialogTitle>Add Contact</DialogTitle>
+                <DialogTitle>إضافة جهة اتصال</DialogTitle>
               </DialogHeader>
               <div className="space-y-4 mt-4">
                 <div>
-                  <label className="text-sm text-muted-foreground mb-1 block">Name</label>
+                  <label className="text-sm text-muted-foreground mb-1 block">الاسم</label>
                   <input
                     type="text"
                     value={newContact.name}
                     onChange={(e) => setNewContact({ ...newContact, name: e.target.value })}
                     className="input-field"
-                    placeholder="John Doe"
+                    placeholder="محمد أحمد"
                   />
                 </div>
                 <div>
-                  <label className="text-sm text-muted-foreground mb-1 block">Relationship</label>
+                  <label className="text-sm text-muted-foreground mb-1 block">العلاقة</label>
                   <input
                     type="text"
                     value={newContact.relationship}
                     onChange={(e) => setNewContact({ ...newContact, relationship: e.target.value })}
                     className="input-field"
-                    placeholder="e.g., Wife, Doctor, Friend"
+                    placeholder="مثال: زوجة، طبيب، صديق"
                   />
                 </div>
                 <div>
-                  <label className="text-sm text-muted-foreground mb-1 block">Phone Number</label>
+                  <label className="text-sm text-muted-foreground mb-1 block">رقم الهاتف</label>
                   <input
                     type="tel"
                     value={newContact.phone}
                     onChange={(e) => setNewContact({ ...newContact, phone: e.target.value })}
                     className="input-field"
-                    placeholder="+1 (555) 123-4567"
+                    placeholder="+966 5x xxx xxxx"
                   />
                 </div>
                 <Button onClick={handleAddContact} className="w-full">
-                  Add Contact
+                  إضافة جهة الاتصال
                 </Button>
               </div>
             </DialogContent>
@@ -154,11 +154,11 @@ const ContactsPage = () => {
               <div className="w-20 h-20 bg-secondary rounded-full flex items-center justify-center mx-auto mb-4">
                 <Phone className="w-10 h-10 text-muted-foreground" />
               </div>
-              <h3 className="text-lg font-semibold text-foreground mb-2">No contacts yet</h3>
-              <p className="text-muted-foreground mb-4">Add emergency contacts to get started</p>
+              <h3 className="text-lg font-semibold text-foreground mb-2">لا توجد جهات اتصال</h3>
+              <p className="text-muted-foreground mb-4">أضف جهات اتصال للطوارئ</p>
               <Button onClick={() => setIsDialogOpen(true)}>
                 <Plus className="w-4 h-4 mr-2" />
-                Add Contact
+                إضافة جهة اتصال
               </Button>
             </div>
           ) : (
@@ -209,18 +209,18 @@ const ContactsPage = () => {
                     </AlertDialogTrigger>
                     <AlertDialogContent className="max-w-sm mx-4">
                       <AlertDialogHeader>
-                        <AlertDialogTitle>Remove Contact?</AlertDialogTitle>
+                        <AlertDialogTitle>حذف جهة الاتصال؟</AlertDialogTitle>
                         <AlertDialogDescription>
-                          This will remove {contact.name} from your emergency contacts.
+                          سيتم حذف {contact.name} من جهات اتصال الطوارئ.
                         </AlertDialogDescription>
                       </AlertDialogHeader>
                       <AlertDialogFooter>
-                        <AlertDialogCancel>Cancel</AlertDialogCancel>
+                        <AlertDialogCancel>إلغاء</AlertDialogCancel>
                         <AlertDialogAction
                           onClick={() => handleDeleteContact(contact.id)}
                           className="bg-sos hover:bg-sos/90"
                         >
-                          Remove
+                          حذف
                         </AlertDialogAction>
                       </AlertDialogFooter>
                     </AlertDialogContent>
