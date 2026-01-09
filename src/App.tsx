@@ -4,9 +4,9 @@ import { TooltipProvider } from "@/components/ui/tooltip";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { BrowserRouter, Routes, Route } from "react-router-dom";
 import { AppProvider } from "@/context/AppContext";
+import ProtectedRoute from "@/components/ProtectedRoute";
 
 // Pages
-// SplashPage removed - app starts with AuthPage
 import HomePage from "./pages/HomePage";
 import EmergencyPage from "./pages/EmergencyPage";
 import MedicalIdPage from "./pages/MedicalIdPage";
@@ -31,17 +31,17 @@ const App = () => (
         <BrowserRouter>
           <Routes>
             <Route path="/" element={<AuthPage />} />
-            <Route path="/home" element={<HomePage />} />
-            <Route path="/emergency" element={<EmergencyPage />} />
-            <Route path="/medical-id" element={<MedicalIdPage />} />
-            <Route path="/edit-profile" element={<EditProfilePage />} />
-            <Route path="/profile" element={<ProfilePage />} />
-            <Route path="/contacts" element={<ContactsPage />} />
-            <Route path="/history" element={<HistoryPage />} />
-            <Route path="/settings" element={<SettingsPage />} />
-            <Route path="/safety" element={<SafetyPage />} />
-            <Route path="/privacy" element={<PrivacyPolicyPage />} />
             <Route path="/auth" element={<AuthPage />} />
+            <Route path="/home" element={<ProtectedRoute><HomePage /></ProtectedRoute>} />
+            <Route path="/emergency" element={<ProtectedRoute><EmergencyPage /></ProtectedRoute>} />
+            <Route path="/medical-id" element={<ProtectedRoute><MedicalIdPage /></ProtectedRoute>} />
+            <Route path="/edit-profile" element={<ProtectedRoute><EditProfilePage /></ProtectedRoute>} />
+            <Route path="/profile" element={<ProtectedRoute><ProfilePage /></ProtectedRoute>} />
+            <Route path="/contacts" element={<ProtectedRoute><ContactsPage /></ProtectedRoute>} />
+            <Route path="/history" element={<ProtectedRoute><HistoryPage /></ProtectedRoute>} />
+            <Route path="/settings" element={<ProtectedRoute><SettingsPage /></ProtectedRoute>} />
+            <Route path="/safety" element={<ProtectedRoute><SafetyPage /></ProtectedRoute>} />
+            <Route path="/privacy" element={<PrivacyPolicyPage />} />
             {/* ADD ALL CUSTOM ROUTES ABOVE THE CATCH-ALL "*" ROUTE */}
             <Route path="*" element={<NotFound />} />
           </Routes>
