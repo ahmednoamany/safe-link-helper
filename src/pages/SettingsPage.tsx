@@ -1,5 +1,5 @@
 import { useNavigate } from 'react-router-dom';
-import { ChevronLeft, Bell, Moon, Volume2, Vibrate, Globe, ChevronRight } from 'lucide-react';
+import { ChevronLeft, Bell, Moon, Volume2, Vibrate, Globe, ChevronRight, MessageSquare } from 'lucide-react';
 import Layout from '@/components/Layout';
 import { Switch } from '@/components/ui/switch';
 import { useState } from 'react';
@@ -132,8 +132,25 @@ const SettingsPage = () => {
             </Select>
           </div>
 
-          {/* About */}
+          {/* SMS Testing */}
           <div className="bg-card rounded-2xl shadow-sm overflow-hidden fade-in" style={{ animationDelay: '0.3s' }}>
+            <button
+              onClick={() => navigate('/sms-test')}
+              className="w-full flex items-center justify-between p-4 hover:bg-secondary/50 transition-colors"
+            >
+              <div className="flex items-center gap-3">
+                <MessageSquare className="w-5 h-5 text-primary" />
+                <div className="text-right">
+                  <span className="font-medium text-foreground block">اختبار SMS</span>
+                  <span className="text-sm text-muted-foreground">تحقق من إعدادات Twilio</span>
+                </div>
+              </div>
+              <ChevronRight className="w-5 h-5 text-muted-foreground" />
+            </button>
+          </div>
+
+          {/* About */}
+          <div className="bg-card rounded-2xl shadow-sm overflow-hidden fade-in" style={{ animationDelay: '0.4s' }}>
             <button
               onClick={() => navigate('/privacy')}
               className="w-full flex items-center justify-between p-4 hover:bg-secondary/50 transition-colors"
