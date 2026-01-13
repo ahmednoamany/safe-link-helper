@@ -101,6 +101,19 @@ export const translations = {
     error500: 'Error 500 - Server Error',
     error500Desc: 'Server issue. Check Secrets settings.',
     openTwilioConsole: 'Open Twilio Console ↗',
+    
+    // Customer Support
+    customerSupport: 'Customer Support',
+    contactUs: 'Contact us for help',
+    supportEmail: 'Email Support',
+    supportPhone: 'Phone Support',
+    supportChat: 'Live Chat',
+    faq: 'FAQ',
+    helpCenter: 'Help Center',
+    sendMessage: 'Send Message',
+    yourMessage: 'Your Message',
+    messageSent: 'Message sent successfully',
+    messageFailed: 'Failed to send message',
   },
   ar: {
     // Common
@@ -202,6 +215,19 @@ export const translations = {
     error500: 'خطأ 500 - خطأ في الخادم',
     error500Desc: 'مشكلة في الخادم. تحقق من إعدادات الـ Secrets.',
     openTwilioConsole: 'افتح لوحة تحكم Twilio ↗',
+    
+    // Customer Support
+    customerSupport: 'خدمة العملاء',
+    contactUs: 'تواصل معنا للمساعدة',
+    supportEmail: 'دعم البريد الإلكتروني',
+    supportPhone: 'دعم الهاتف',
+    supportChat: 'الدردشة المباشرة',
+    faq: 'الأسئلة الشائعة',
+    helpCenter: 'مركز المساعدة',
+    sendMessage: 'إرسال رسالة',
+    yourMessage: 'رسالتك',
+    messageSent: 'تم إرسال الرسالة بنجاح',
+    messageFailed: 'فشل إرسال الرسالة',
   },
 } as const;
 

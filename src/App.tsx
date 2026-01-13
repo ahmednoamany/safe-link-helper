@@ -19,6 +19,7 @@ import SafetyPage from "./pages/SafetyPage";
 import PrivacyPolicyPage from "./pages/PrivacyPolicyPage";
 import AuthPage from "./pages/AuthPage";
 import SMSTestPage from "./pages/SMSTestPage";
+import CustomerSupportPage from "./pages/CustomerSupportPage";
 import NotFound from "./pages/NotFound";
 
 const queryClient = new QueryClient();
@@ -43,6 +44,7 @@ const App = () => (
             <Route path="/settings" element={<ProtectedRoute><SettingsPage /></ProtectedRoute>} />
             <Route path="/sms-test" element={<ProtectedRoute><SMSTestPage /></ProtectedRoute>} />
             <Route path="/safety" element={<ProtectedRoute><SafetyPage /></ProtectedRoute>} />
+            <Route path="/support" element={<ProtectedRoute><CustomerSupportPage /></ProtectedRoute>} />
             <Route path="/privacy" element={<PrivacyPolicyPage />} />
             {/* ADD ALL CUSTOM ROUTES ABOVE THE CATCH-ALL "*" ROUTE */}
             <Route path="*" element={<NotFound />} />
