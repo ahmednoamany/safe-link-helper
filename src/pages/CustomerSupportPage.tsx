@@ -8,6 +8,7 @@ import { Input } from '@/components/ui/input';
 import { useApp } from '@/context/AppContext';
 import { useTranslation } from '@/lib/translations';
 import { useToast } from '@/hooks/use-toast';
+import LiveChatWidget from '@/components/LiveChatWidget';
 
 const CustomerSupportPage = () => {
   const navigate = useNavigate();
@@ -19,6 +20,7 @@ const CustomerSupportPage = () => {
   const [email, setEmail] = useState('');
   const [message, setMessage] = useState('');
   const [sending, setSending] = useState(false);
+  const [isChatOpen, setIsChatOpen] = useState(false);
 
   const handleSendMessage = async () => {
     if (!email || !message) {
@@ -62,7 +64,7 @@ const CustomerSupportPage = () => {
       icon: MessageCircle,
       title: t('supportChat'),
       subtitle: isRTL ? 'متاح 24/7' : 'Available 24/7',
-      action: () => {},
+      action: () => setIsChatOpen(true),
     },
     {
       icon: HelpCircle,
@@ -167,6 +169,20 @@ const CustomerSupportPage = () => {
           </div>
         </div>
       </div>
+
+      {/* Live Chat Widget */}
+      <LiveChatWidget isOpen={isChatOpen} onClose={() => setIsChatOpen(false)} />
+
+      {/* Floating Chat Button */}
+      {!isChatOpen && (
+        <button
+          onClick={() => setIsChatOpen(true)}
+          className="fixed bottom-24 right-4 z-40 w-14 h-14 rounded-full bg-primary text-primary-foreground shadow-lg flex items-center justify-center hover:scale-105 transition-transform animate-pulse"
+          style={{ left: isRTL ? '1rem' : 'auto', right: isRTL ? 'auto' : '1rem' }}
+        >
+          <MessageCircle className="w-6 h-6" />
+        </button>
+      )}
     </Layout>
   );
 };
