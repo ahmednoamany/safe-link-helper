@@ -1,12 +1,13 @@
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { ChevronLeft, Plus, Trash2, Phone, Star } from 'lucide-react';
+import { ChevronLeft, Plus, Trash2, Phone, Star, Loader2 } from 'lucide-react';
 import Layout from '@/components/Layout';
 import UserAvatar from '@/components/UserAvatar';
-import { useApp, EmergencyContact } from '@/context/AppContext';
+import { useApp } from '@/context/AppContext';
 import { Button } from '@/components/ui/button';
 import { useToast } from '@/hooks/use-toast';
 import { useTranslation } from '@/lib/translations';
+import { useEmergencyContacts } from '@/hooks/useEmergencyContacts';
 import {
   Dialog,
   DialogContent,
@@ -29,18 +30,20 @@ import {
 const ContactsPage = () => {
   const navigate = useNavigate();
   const { toast } = useToast();
-  const { contacts, setContacts, language } = useApp();
+  const { language } = useApp();
+  const { contacts, loading, addContact, deleteContact, setPrimaryContact } = useEmergencyContacts();
   const { t } = useTranslation(language);
   const isRTL = language === 'ar';
   
   const [isDialogOpen, setIsDialogOpen] = useState(false);
+  const [isSaving, setIsSaving] = useState(false);
   const [newContact, setNewContact] = useState({
     name: '',
     relationship: '',
     phone: '',
   });
 
-  const handleAddContact = () => {
+  const handleAddContact = async () => {
     if (!newContact.name || !newContact.phone) {
       toast({
         title: isRTL ? "معلومات ناقصة" : "Missing information",
@@ -50,46 +53,56 @@ const ContactsPage = () => {
       return;
     }
 
-    const contact: EmergencyContact = {
-      id: Date.now().toString(),
+    setIsSaving(true);
+    const result = await addContact({
       name: newContact.name,
       relationship: newContact.relationship,
       phone: newContact.phone,
       avatar: '',
       isPrimary: contacts.length === 0,
       priority: contacts.length + 1,
-    };
-
-    setContacts([...contacts, contact]);
-    setNewContact({ name: '', relationship: '', phone: '' });
-    setIsDialogOpen(false);
-    toast({
-      title: isRTL ? "تمت الإضافة" : "Contact added",
-      description: isRTL ? `تمت إضافة ${newContact.name} إلى جهات اتصال الطوارئ` : `${newContact.name} has been added.`,
     });
+    setIsSaving(false);
+
+    if (result) {
+      setNewContact({ name: '', relationship: '', phone: '' });
+      setIsDialogOpen(false);
+      toast({
+        title: isRTL ? "تمت الإضافة" : "Contact added",
+        description: isRTL ? `تمت إضافة ${newContact.name} إلى جهات اتصال الطوارئ` : `${newContact.name} has been added.`,
+      });
+    }
   };
 
-  const handleDeleteContact = (id: string) => {
-    setContacts(contacts.filter((c) => c.id !== id));
-    toast({
-      title: isRTL ? "تم الحذف" : "Contact removed",
-      description: isRTL ? "تم حذف جهة الاتصال" : "Contact has been removed.",
-    });
+  const handleDeleteContact = async (id: string) => {
+    const success = await deleteContact(id);
+    if (success) {
+      toast({
+        title: isRTL ? "تم الحذف" : "Contact removed",
+        description: isRTL ? "تم حذف جهة الاتصال" : "Contact has been removed.",
+      });
+    }
   };
 
-  const handleSetPrimary = (id: string) => {
-    setContacts(
-      contacts.map((c) => ({
-        ...c,
-        isPrimary: c.id === id,
-        priority: c.id === id ? 1 : c.priority + 1,
-      }))
+  const handleSetPrimary = async (id: string) => {
+    const success = await setPrimaryContact(id);
+    if (success) {
+      toast({
+        title: isRTL ? "تم التحديث" : "Primary updated",
+        description: isRTL ? "تم تعيين جهة الاتصال الأساسية" : "Primary contact updated.",
+      });
+    }
+  };
+
+  if (loading) {
+    return (
+      <Layout>
+        <div className="page-container flex items-center justify-center min-h-screen">
+          <Loader2 className="w-8 h-8 animate-spin text-primary" />
+        </div>
+      </Layout>
     );
-    toast({
-      title: isRTL ? "تم التحديث" : "Primary updated",
-      description: isRTL ? "تم تعيين جهة الاتصال الأساسية" : "Primary contact updated.",
-    });
-  };
+  }
 
   return (
     <Layout>
@@ -145,7 +158,8 @@ const ContactsPage = () => {
                     dir="ltr"
                   />
                 </div>
-                <Button onClick={handleAddContact} className="w-full">
+                <Button onClick={handleAddContact} className="w-full" disabled={isSaving}>
+                  {isSaving ? <Loader2 className="w-4 h-4 animate-spin mr-2" /> : null}
                   {t('addContact')}
                 </Button>
               </div>
