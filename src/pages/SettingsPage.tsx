@@ -1,8 +1,8 @@
 import { useNavigate } from 'react-router-dom';
-import { ChevronLeft, Bell, Moon, Volume2, Vibrate, Globe, ChevronRight, MessageSquare, Fingerprint, Sun } from 'lucide-react';
+import { ChevronLeft, Bell, Moon, Volume2, Vibrate, Globe, ChevronRight, MessageSquare, Fingerprint, Sun, Headphones } from 'lucide-react';
 import Layout from '@/components/Layout';
 import { Switch } from '@/components/ui/switch';
-import { useState, useEffect } from 'react';
+import { useState } from 'react';
 import { useApp } from '@/context/AppContext';
 import { useTheme } from '@/hooks/useTheme';
 import { useBiometricAuth } from '@/hooks/useBiometricAuth';
@@ -180,6 +180,23 @@ const SettingsPage = () => {
                 <div className={isRTL ? 'text-right' : 'text-left'}>
                   <span className="font-medium text-foreground block">{t('smsTest')}</span>
                   <span className="text-sm text-muted-foreground">{t('verifyTwilio')}</span>
+                </div>
+              </div>
+              <ChevronRight className={`w-5 h-5 text-muted-foreground ${isRTL ? 'rotate-180' : ''}`} />
+            </button>
+          </div>
+
+          {/* Customer Support */}
+          <div className="bg-card rounded-2xl shadow-sm overflow-hidden fade-in" style={{ animationDelay: '0.27s' }}>
+            <button
+              onClick={() => navigate('/support')}
+              className="w-full flex items-center justify-between p-4 hover:bg-secondary/50 transition-colors"
+            >
+              <div className="flex items-center gap-3">
+                <Headphones className="w-5 h-5 text-primary" />
+                <div className={isRTL ? 'text-right' : 'text-left'}>
+                  <span className="font-medium text-foreground block">{t('customerSupport')}</span>
+                  <span className="text-sm text-muted-foreground">{t('contactUs')}</span>
                 </div>
               </div>
               <ChevronRight className={`w-5 h-5 text-muted-foreground ${isRTL ? 'rotate-180' : ''}`} />
