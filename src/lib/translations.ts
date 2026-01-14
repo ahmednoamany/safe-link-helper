@@ -114,6 +114,22 @@ export const translations = {
     yourMessage: 'Your Message',
     messageSent: 'Message sent successfully',
     messageFailed: 'Failed to send message',
+    
+    // Smart Safety
+    safetyMonitoring: 'Safety Monitoring',
+    fallDetection: 'Fall Detection',
+    fallDetectionDesc: 'Automatically detect falls using device sensors',
+    inactivityMonitoring: 'Inactivity Monitoring',
+    inactivityMonitoringDesc: 'Alert if no movement detected for extended period',
+    smartSafetyEnabled: 'Smart Safety Features',
+    smartSafetyDesc: 'Enable automatic emergency detection',
+    areYouOkay: 'Are you okay?',
+    imOkay: "Yes, I'm Okay",
+    needHelp: 'I Need Help!',
+    fallDetected: 'Fall Detected!',
+    inactivityDetected: 'No Activity Detected',
+    autoAlertIn: 'Auto alert in',
+    seconds: 'seconds',
   },
   ar: {
     // Common
@@ -228,6 +244,22 @@ export const translations = {
     yourMessage: 'رسالتك',
     messageSent: 'تم إرسال الرسالة بنجاح',
     messageFailed: 'فشل إرسال الرسالة',
+    
+    // Smart Safety
+    safetyMonitoring: 'مراقبة السلامة',
+    fallDetection: 'كشف السقوط',
+    fallDetectionDesc: 'اكتشاف السقوط تلقائياً باستخدام حساسات الجهاز',
+    inactivityMonitoring: 'مراقبة النشاط',
+    inactivityMonitoringDesc: 'تنبيه في حالة عدم وجود حركة لفترة طويلة',
+    smartSafetyEnabled: 'ميزات السلامة الذكية',
+    smartSafetyDesc: 'تفعيل الكشف التلقائي عن الطوارئ',
+    areYouOkay: 'هل أنت بخير؟',
+    imOkay: 'نعم، أنا بخير',
+    needHelp: 'أحتاج مساعدة!',
+    fallDetected: 'تم اكتشاف سقوط!',
+    inactivityDetected: 'لم يتم اكتشاف نشاط',
+    autoAlertIn: 'تنبيه تلقائي خلال',
+    seconds: 'ثانية',
   },
 } as const;
 
