@@ -1,12 +1,15 @@
-import { useCallback } from 'react';
+import { useCallback, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Bell, MapPin, Navigation, Plus, MessageSquare } from 'lucide-react';
+import { Bell, MapPin, Navigation, Plus, MessageSquare, Shield } from 'lucide-react';
 import Layout from '@/components/Layout';
 import ContactCard from '@/components/ContactCard';
+import { SafetyCheckDialog } from '@/components/SafetyCheckDialog';
 import { useApp } from '@/context/AppContext';
 import { useSendSMS } from '@/hooks/useSendSMS';
 import { useNotifications } from '@/hooks/useNotifications';
 import { useGeolocation } from '@/hooks/useGeolocation';
+import { useFallDetection } from '@/hooks/useFallDetection';
+import { useActivityMonitor } from '@/hooks/useActivityMonitor';
 import { useToast } from '@/hooks/use-toast';
 import { useTranslation } from '@/lib/translations';
 
@@ -16,6 +19,11 @@ const HomePage = () => {
   const { user, contacts, setIsEmergencyActive, setEmergencyStartTime, language } = useApp();
   const { t } = useTranslation(language);
   const isRTL = language === 'ar';
+
+  // Safety states
+  const [safetyDialogOpen, setSafetyDialogOpen] = useState(false);
+  const [safetyAlertType, setSafetyAlertType] = useState<'fall' | 'inactivity'>('fall');
+  const [smartSafetyEnabled, setSmartSafetyEnabled] = useState(true);
 
   const { sendEmergencySMS, loading: smsLoading } = useSendSMS();
   const { requestPermission, sendEmergencyNotification, permission } = useNotifications();
@@ -43,6 +51,52 @@ const HomePage = () => {
 
     navigate('/emergency');
   }, [contacts, user.fullName, location, sendEmergencySMS, sendEmergencyNotification, setIsEmergencyActive, setEmergencyStartTime, navigate, toast, isRTL]);
+
+  // Fall detection handler
+  const handleFallDetected = useCallback(() => {
+    setSafetyAlertType('fall');
+    setSafetyDialogOpen(true);
+    // Vibrate to alert user
+    if ('vibrate' in navigator) {
+      navigator.vibrate([500, 200, 500, 200, 500]);
+    }
+  }, []);
+
+  // Inactivity handler
+  const handleInactivityDetected = useCallback(() => {
+    setSafetyAlertType('inactivity');
+    setSafetyDialogOpen(true);
+    if ('vibrate' in navigator) {
+      navigator.vibrate([300, 100, 300]);
+    }
+  }, []);
+
+  // Initialize fall detection and activity monitoring
+  const { motionSupported, isMonitoring: fallMonitoring } = useFallDetection({
+    enabled: smartSafetyEnabled,
+    onFallDetected: handleFallDetected,
+    onInactivityDetected: handleInactivityDetected,
+  });
+
+  const { isActive } = useActivityMonitor({
+    enabled: smartSafetyEnabled,
+    inactivityThreshold: 120000, // 2 minutes
+    onInactivityDetected: handleInactivityDetected,
+  });
+
+  // Safety dialog handlers
+  const handleConfirmSafe = useCallback(() => {
+    setSafetyDialogOpen(false);
+    toast({
+      title: isRTL ? 'سعيد أنك بخير!' : 'Glad you are okay!',
+      description: isRTL ? 'تم إلغاء التنبيه' : 'Alert cancelled',
+    });
+  }, [toast, isRTL]);
+
+  const handleEmergencyFromDialog = useCallback(() => {
+    setSafetyDialogOpen(false);
+    triggerEmergency();
+  }, [triggerEmergency]);
 
   const handleSOSClick = useCallback(() => {
     triggerEmergency();
@@ -117,6 +171,46 @@ const HomePage = () => {
           )}
         </button>
 
+        {/* Smart Safety Status */}
+        {smartSafetyEnabled && (
+          <div 
+            className="flex items-center gap-3 mb-4 p-3 rounded-xl bg-success/10 border border-success/20 fade-in"
+            style={{ animationDelay: '0.15s' }}
+          >
+            <Shield className="w-5 h-5 text-success" />
+            <div className="flex-1">
+              <p className="text-sm font-medium text-success">
+                {isRTL ? 'السلامة الذكية نشطة' : 'Smart Safety Active'}
+              </p>
+              <p className="text-xs text-muted-foreground">
+                {motionSupported 
+                  ? (isRTL ? 'كشف السقوط ومراقبة النشاط' : 'Fall detection & activity monitoring')
+                  : (isRTL ? 'مراقبة النشاط فقط' : 'Activity monitoring only')
+                }
+              </p>
+            </div>
+            <button
+              onClick={() => setSmartSafetyEnabled(false)}
+              className="text-xs text-muted-foreground hover:text-foreground"
+            >
+              {isRTL ? 'إيقاف' : 'Off'}
+            </button>
+          </div>
+        )}
+
+        {!smartSafetyEnabled && (
+          <button
+            onClick={() => setSmartSafetyEnabled(true)}
+            className="flex items-center justify-center gap-2 mb-4 p-3 rounded-xl bg-muted/50 hover:bg-muted transition-colors w-full fade-in"
+            style={{ animationDelay: '0.15s' }}
+          >
+            <Shield className="w-5 h-5 text-muted-foreground" />
+            <span className="text-sm text-muted-foreground">
+              {isRTL ? 'تفعيل السلامة الذكية' : 'Enable Smart Safety'}
+            </span>
+          </button>
+        )}
+
         {/* SOS Button */}
         <div className="flex flex-col items-center mb-8 slide-up" style={{ animationDelay: '0.2s' }}>
           <button
@@ -181,11 +275,21 @@ const HomePage = () => {
             onClick={handleLocationClick}
             className="w-14 h-14 rounded-2xl bg-warning/10 flex items-center justify-center hover:bg-warning/20 transition-colors"
           >
-            <Navigation className="w-6 h-6 text-warning" />
-          </button>
-        </div>
+          <Navigation className="w-6 h-6 text-warning" />
+        </button>
       </div>
-    </Layout>
+    </div>
+
+    {/* Safety Check Dialog */}
+    <SafetyCheckDialog
+      isOpen={safetyDialogOpen}
+      onClose={() => setSafetyDialogOpen(false)}
+      onConfirmSafe={handleConfirmSafe}
+      onEmergency={handleEmergencyFromDialog}
+      type={safetyAlertType}
+      countdownSeconds={30}
+    />
+  </Layout>
   );
 };
 
