@@ -10,6 +10,7 @@ import ProtectedRoute from "@/components/ProtectedRoute";
 import HomePage from "./pages/HomePage";
 import EmergencyPage from "./pages/EmergencyPage";
 import MedicalIdPage from "./pages/MedicalIdPage";
+import MedicalProfilePage from "./pages/MedicalProfilePage";
 import EditProfilePage from "./pages/EditProfilePage";
 import ProfilePage from "./pages/ProfilePage";
 import ContactsPage from "./pages/ContactsPage";
@@ -20,6 +21,8 @@ import PrivacyPolicyPage from "./pages/PrivacyPolicyPage";
 import AuthPage from "./pages/AuthPage";
 import SMSTestPage from "./pages/SMSTestPage";
 import CustomerSupportPage from "./pages/CustomerSupportPage";
+import RescuerPage from "./pages/RescuerPage";
+import AccessibilityPage from "./pages/AccessibilityPage";
 import NotFound from "./pages/NotFound";
 
 const queryClient = new QueryClient();
@@ -37,6 +40,7 @@ const App = () => (
             <Route path="/home" element={<ProtectedRoute><HomePage /></ProtectedRoute>} />
             <Route path="/emergency" element={<ProtectedRoute><EmergencyPage /></ProtectedRoute>} />
             <Route path="/medical-id" element={<ProtectedRoute><MedicalIdPage /></ProtectedRoute>} />
+            <Route path="/medical-profile" element={<ProtectedRoute><MedicalProfilePage /></ProtectedRoute>} />
             <Route path="/edit-profile" element={<ProtectedRoute><EditProfilePage /></ProtectedRoute>} />
             <Route path="/profile" element={<ProtectedRoute><ProfilePage /></ProtectedRoute>} />
             <Route path="/contacts" element={<ProtectedRoute><ContactsPage /></ProtectedRoute>} />
@@ -45,6 +49,8 @@ const App = () => (
             <Route path="/sms-test" element={<ProtectedRoute><SMSTestPage /></ProtectedRoute>} />
             <Route path="/safety" element={<ProtectedRoute><SafetyPage /></ProtectedRoute>} />
             <Route path="/support" element={<ProtectedRoute><CustomerSupportPage /></ProtectedRoute>} />
+            <Route path="/rescuer" element={<ProtectedRoute><RescuerPage /></ProtectedRoute>} />
+            <Route path="/accessibility" element={<ProtectedRoute><AccessibilityPage /></ProtectedRoute>} />
             <Route path="/privacy" element={<PrivacyPolicyPage />} />
             {/* ADD ALL CUSTOM ROUTES ABOVE THE CATCH-ALL "*" ROUTE */}
             <Route path="*" element={<NotFound />} />

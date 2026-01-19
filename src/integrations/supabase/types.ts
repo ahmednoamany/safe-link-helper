@@ -53,36 +53,171 @@ export type Database = {
         }
         Relationships: []
       }
+      emergency_incidents: {
+        Row: {
+          created_at: string
+          description: string | null
+          id: string
+          incident_type: string | null
+          latitude: number | null
+          longitude: number | null
+          resolved_at: string | null
+          responder_id: string | null
+          response_time_seconds: number | null
+          status: string
+          user_id: string
+        }
+        Insert: {
+          created_at?: string
+          description?: string | null
+          id?: string
+          incident_type?: string | null
+          latitude?: number | null
+          longitude?: number | null
+          resolved_at?: string | null
+          responder_id?: string | null
+          response_time_seconds?: number | null
+          status?: string
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          description?: string | null
+          id?: string
+          incident_type?: string | null
+          latitude?: number | null
+          longitude?: number | null
+          resolved_at?: string | null
+          responder_id?: string | null
+          response_time_seconds?: number | null
+          status?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
+      incident_recordings: {
+        Row: {
+          created_at: string
+          duration_seconds: number | null
+          id: string
+          incident_id: string | null
+          storage_path: string
+          type: string
+          user_id: string
+        }
+        Insert: {
+          created_at?: string
+          duration_seconds?: number | null
+          id?: string
+          incident_id?: string | null
+          storage_path: string
+          type: string
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          duration_seconds?: number | null
+          id?: string
+          incident_id?: string | null
+          storage_path?: string
+          type?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
       profiles: {
         Row: {
+          accessibility_mode: string | null
+          age: number | null
+          allergies: string[] | null
           avatar_url: string | null
+          blood_type: string | null
+          chronic_conditions: string[] | null
           created_at: string
+          emergency_notes: string | null
           full_name: string | null
           id: string
           language: string | null
+          medications: string[] | null
           phone: string | null
           updated_at: string
           user_id: string | null
         }
         Insert: {
+          accessibility_mode?: string | null
+          age?: number | null
+          allergies?: string[] | null
           avatar_url?: string | null
+          blood_type?: string | null
+          chronic_conditions?: string[] | null
           created_at?: string
+          emergency_notes?: string | null
           full_name?: string | null
           id?: string
           language?: string | null
+          medications?: string[] | null
           phone?: string | null
           updated_at?: string
           user_id?: string | null
         }
         Update: {
+          accessibility_mode?: string | null
+          age?: number | null
+          allergies?: string[] | null
           avatar_url?: string | null
+          blood_type?: string | null
+          chronic_conditions?: string[] | null
           created_at?: string
+          emergency_notes?: string | null
           full_name?: string | null
           id?: string
           language?: string | null
+          medications?: string[] | null
           phone?: string | null
           updated_at?: string
           user_id?: string | null
+        }
+        Relationships: []
+      }
+      rescue_nodes: {
+        Row: {
+          certifications: string[] | null
+          created_at: string
+          id: string
+          is_available: boolean | null
+          last_active: string | null
+          latitude: number | null
+          longitude: number | null
+          rating: number | null
+          skills: string[] | null
+          total_rescues: number | null
+          user_id: string
+        }
+        Insert: {
+          certifications?: string[] | null
+          created_at?: string
+          id?: string
+          is_available?: boolean | null
+          last_active?: string | null
+          latitude?: number | null
+          longitude?: number | null
+          rating?: number | null
+          skills?: string[] | null
+          total_rescues?: number | null
+          user_id: string
+        }
+        Update: {
+          certifications?: string[] | null
+          created_at?: string
+          id?: string
+          is_available?: boolean | null
+          last_active?: string | null
+          latitude?: number | null
+          longitude?: number | null
+          rating?: number | null
+          skills?: string[] | null
+          total_rescues?: number | null
+          user_id?: string
         }
         Relationships: []
       }
