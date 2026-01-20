@@ -110,8 +110,10 @@ export const useGeolocation = (watchPosition = false) => {
   useEffect(() => {
     getCurrentLocation();
 
+    let watchId: number | undefined;
+
     if (watchPosition && navigator.geolocation) {
-      const watchId = navigator.geolocation.watchPosition(
+      watchId = navigator.geolocation.watchPosition(
         (position) => {
           setState({
             location: {
@@ -125,17 +127,24 @@ export const useGeolocation = (watchPosition = false) => {
           });
         },
         (error) => {
-          console.error('Watch position error:', error);
+          // Only log if it's not a permission error (already handled in getCurrentLocation)
+          if (error.code !== error.PERMISSION_DENIED) {
+            console.warn('Watch position error:', error.message);
+          }
         },
         {
           enableHighAccuracy: true,
-          timeout: 10000,
-          maximumAge: 5000,
+          timeout: 15000,
+          maximumAge: 10000,
         }
       );
-
-      return () => navigator.geolocation.clearWatch(watchId);
     }
+
+    return () => {
+      if (watchId !== undefined) {
+        navigator.geolocation.clearWatch(watchId);
+      }
+    };
   }, [getCurrentLocation, watchPosition]);
 
   return {
