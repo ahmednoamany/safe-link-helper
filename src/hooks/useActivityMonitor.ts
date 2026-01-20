@@ -8,16 +8,16 @@ interface ActivityState {
 }
 
 interface ActivityMonitorOptions {
-  inactivityThreshold?: number; // ms before considering user inactive
-  checkInterval?: number; // ms between checks
+  inactivityThreshold?: number;
+  checkInterval?: number;
   onInactivityDetected?: () => void;
   enabled?: boolean;
 }
 
 export const useActivityMonitor = (options: ActivityMonitorOptions = {}) => {
   const {
-    inactivityThreshold = 120000, // 2 minutes default
-    checkInterval = 5000, // Check every 5 seconds
+    inactivityThreshold = 120000,
+    checkInterval = 10000, // Increased from 5s to 10s
     onInactivityDetected,
     enabled = true,
   } = options;
@@ -31,65 +31,72 @@ export const useActivityMonitor = (options: ActivityMonitorOptions = {}) => {
 
   const checkIntervalRef = useRef<NodeJS.Timeout | null>(null);
   const hasTriggeredRef = useRef<boolean>(false);
+  const lastActivityTimeRef = useRef<number>(Date.now());
 
-  // Update activity on user interaction
+  // Throttled activity update
   const updateActivity = useCallback(() => {
     const now = Date.now();
-    setState(prev => ({
-      ...prev,
-      isActive: true,
-      lastActivityTime: now,
-      inactivityDuration: 0,
-      isInactivityAlertShown: false,
-    }));
-    hasTriggeredRef.current = false;
-  }, []);
+    lastActivityTimeRef.current = now;
+    
+    if (!state.isActive || state.isInactivityAlertShown) {
+      setState(prev => ({
+        ...prev,
+        isActive: true,
+        lastActivityTime: now,
+        inactivityDuration: 0,
+        isInactivityAlertShown: false,
+      }));
+      hasTriggeredRef.current = false;
+    }
+  }, [state.isActive, state.isInactivityAlertShown]);
 
-  // Reset inactivity alert
   const resetInactivityAlert = useCallback(() => {
     setState(prev => ({ ...prev, isInactivityAlertShown: false }));
     hasTriggeredRef.current = false;
-    updateActivity();
-  }, [updateActivity]);
+    lastActivityTimeRef.current = Date.now();
+  }, []);
 
-  // Check for inactivity
   useEffect(() => {
     if (!enabled) return;
 
-    const activityEvents = [
-      'mousedown', 'mousemove', 'keydown', 'scroll', 'touchstart', 'touchmove', 'click'
-    ];
+    // Use fewer events with passive listeners
+    const activityEvents = ['mousedown', 'keydown', 'touchstart', 'scroll'];
 
-    // Add activity listeners
+    // Throttle the update function
+    let lastUpdate = 0;
+    const throttledUpdate = () => {
+      const now = Date.now();
+      if (now - lastUpdate > 1000) { // Throttle to once per second
+        lastUpdate = now;
+        updateActivity();
+      }
+    };
+
     activityEvents.forEach(event => {
-      window.addEventListener(event, updateActivity, { passive: true });
+      window.addEventListener(event, throttledUpdate, { passive: true });
     });
 
-    // Periodic inactivity check
     checkIntervalRef.current = setInterval(() => {
       const now = Date.now();
-      setState(prev => {
-        const duration = now - prev.lastActivityTime;
-        const isInactive = duration > inactivityThreshold;
+      const duration = now - lastActivityTimeRef.current;
+      const isInactive = duration > inactivityThreshold;
 
-        // Trigger callback only once per inactivity period
-        if (isInactive && !hasTriggeredRef.current && onInactivityDetected) {
-          hasTriggeredRef.current = true;
-          setTimeout(() => onInactivityDetected(), 0);
-        }
+      if (isInactive && !hasTriggeredRef.current && onInactivityDetected) {
+        hasTriggeredRef.current = true;
+        onInactivityDetected();
+      }
 
-        return {
-          ...prev,
-          isActive: !isInactive,
-          inactivityDuration: duration,
-          isInactivityAlertShown: isInactive && !prev.isInactivityAlertShown ? true : prev.isInactivityAlertShown,
-        };
-      });
+      setState(prev => ({
+        ...prev,
+        isActive: !isInactive,
+        inactivityDuration: duration,
+        isInactivityAlertShown: isInactive,
+      }));
     }, checkInterval);
 
     return () => {
       activityEvents.forEach(event => {
-        window.removeEventListener(event, updateActivity);
+        window.removeEventListener(event, throttledUpdate);
       });
       if (checkIntervalRef.current) {
         clearInterval(checkIntervalRef.current);

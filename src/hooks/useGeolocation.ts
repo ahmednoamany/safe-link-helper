@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback, useRef } from 'react';
 import { useToast } from '@/hooks/use-toast';
 
 interface Location {
@@ -21,6 +21,8 @@ export const useGeolocation = (watchPosition = false) => {
     loading: true,
   });
   const { toast } = useToast();
+  const watchIdRef = useRef<number | undefined>();
+  const mountedRef = useRef(true);
 
   const getCurrentLocation = useCallback(() => {
     if (!navigator.geolocation) {
@@ -41,6 +43,7 @@ export const useGeolocation = (watchPosition = false) => {
 
     navigator.geolocation.getCurrentPosition(
       (position) => {
+        if (!mountedRef.current) return;
         setState({
           location: {
             lat: position.coords.latitude,
@@ -53,6 +56,7 @@ export const useGeolocation = (watchPosition = false) => {
         });
       },
       (error) => {
+        if (!mountedRef.current) return;
         let errorMessage = 'Failed to get location';
         switch (error.code) {
           case error.PERMISSION_DENIED:
@@ -77,9 +81,9 @@ export const useGeolocation = (watchPosition = false) => {
         });
       },
       {
-        enableHighAccuracy: true,
-        timeout: 10000,
-        maximumAge: 0,
+        enableHighAccuracy: false, // Faster initial fix
+        timeout: 5000, // Reduced timeout
+        maximumAge: 30000, // Allow cached location up to 30s
       }
     );
   }, [toast]);
@@ -88,9 +92,7 @@ export const useGeolocation = (watchPosition = false) => {
     if ('permissions' in navigator) {
       try {
         const result = await navigator.permissions.query({ name: 'geolocation' });
-        if (result.state === 'granted') {
-          getCurrentLocation();
-        } else if (result.state === 'prompt') {
+        if (result.state === 'granted' || result.state === 'prompt') {
           getCurrentLocation();
         } else {
           toast({
@@ -108,13 +110,13 @@ export const useGeolocation = (watchPosition = false) => {
   }, [getCurrentLocation, toast]);
 
   useEffect(() => {
+    mountedRef.current = true;
     getCurrentLocation();
 
-    let watchId: number | undefined;
-
     if (watchPosition && navigator.geolocation) {
-      watchId = navigator.geolocation.watchPosition(
+      watchIdRef.current = navigator.geolocation.watchPosition(
         (position) => {
+          if (!mountedRef.current) return;
           setState({
             location: {
               lat: position.coords.latitude,
@@ -126,23 +128,19 @@ export const useGeolocation = (watchPosition = false) => {
             loading: false,
           });
         },
-        (error) => {
-          // Only log if it's not a permission error (already handled in getCurrentLocation)
-          if (error.code !== error.PERMISSION_DENIED) {
-            console.warn('Watch position error:', error.message);
-          }
-        },
+        () => {}, // Silent fail for watch
         {
-          enableHighAccuracy: true,
-          timeout: 15000,
-          maximumAge: 10000,
+          enableHighAccuracy: false,
+          timeout: 10000,
+          maximumAge: 30000,
         }
       );
     }
 
     return () => {
-      if (watchId !== undefined) {
-        navigator.geolocation.clearWatch(watchId);
+      mountedRef.current = false;
+      if (watchIdRef.current !== undefined) {
+        navigator.geolocation.clearWatch(watchIdRef.current);
       }
     };
   }, [getCurrentLocation, watchPosition]);

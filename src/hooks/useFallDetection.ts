@@ -8,8 +8,8 @@ interface FallDetectionState {
 }
 
 interface FallDetectionOptions {
-  fallThreshold?: number; // g-force threshold for fall detection
-  inactivityTimeout?: number; // ms of inactivity before alert
+  fallThreshold?: number;
+  inactivityTimeout?: number;
   onFallDetected?: () => void;
   onInactivityDetected?: () => void;
   enabled?: boolean;
@@ -17,8 +17,8 @@ interface FallDetectionOptions {
 
 export const useFallDetection = (options: FallDetectionOptions = {}) => {
   const {
-    fallThreshold = 2.5, // 2.5g is typical for a fall
-    inactivityTimeout = 60000, // 1 minute of inactivity
+    fallThreshold = 2.5,
+    inactivityTimeout = 60000,
     onFallDetected,
     onInactivityDetected,
     enabled = true,
@@ -34,14 +34,15 @@ export const useFallDetection = (options: FallDetectionOptions = {}) => {
   const lastMovementTime = useRef<number>(Date.now());
   const inactivityTimerRef = useRef<NodeJS.Timeout | null>(null);
   const fallCooldownRef = useRef<boolean>(false);
+  const mountedRef = useRef(true);
+  const lastUpdateRef = useRef<number>(0);
 
-  // Check for DeviceMotion support
   useEffect(() => {
     const supported = 'DeviceMotionEvent' in window;
     setState(prev => ({ ...prev, motionSupported: supported }));
+    return () => { mountedRef.current = false; };
   }, []);
 
-  // Request permission for iOS 13+
   const requestPermission = useCallback(async (): Promise<boolean> => {
     if (typeof (DeviceMotionEvent as any).requestPermission === 'function') {
       try {
@@ -51,44 +52,45 @@ export const useFallDetection = (options: FallDetectionOptions = {}) => {
         return false;
       }
     }
-    return true; // Permission not required on other platforms
+    return true;
   }, []);
 
-  // Motion event handler
+  // Throttled motion handler
   const handleMotion = useCallback((event: DeviceMotionEvent) => {
+    const now = Date.now();
+    // Throttle to 10 updates per second max
+    if (now - lastUpdateRef.current < 100) return;
+    lastUpdateRef.current = now;
+
     if (!event.accelerationIncludingGravity) return;
 
     const { x, y, z } = event.accelerationIncludingGravity;
     if (x === null || y === null || z === null) return;
 
-    // Calculate total acceleration magnitude
     const acceleration = Math.sqrt(x * x + y * y + z * z);
-    const normalizedAcceleration = acceleration / 9.81; // Convert to g-force
+    const normalizedAcceleration = acceleration / 9.81;
 
-    setState(prev => ({ ...prev, lastAcceleration: normalizedAcceleration }));
-
-    // Detect significant movement
-    if (normalizedAcceleration > 1.2 || normalizedAcceleration < 0.8) {
-      lastMovementTime.current = Date.now();
+    // Only update state if significant change
+    if (Math.abs(normalizedAcceleration - state.lastAcceleration) > 0.3) {
+      if (mountedRef.current) {
+        setState(prev => ({ ...prev, lastAcceleration: normalizedAcceleration }));
+      }
     }
 
-    // Fall detection: sudden high g-force followed by low movement
+    if (normalizedAcceleration > 1.2 || normalizedAcceleration < 0.8) {
+      lastMovementTime.current = now;
+    }
+
     if (normalizedAcceleration > fallThreshold && !fallCooldownRef.current) {
       fallCooldownRef.current = true;
-      setState(prev => ({ ...prev, fallDetected: true }));
-      
-      if (onFallDetected) {
-        onFallDetected();
+      if (mountedRef.current) {
+        setState(prev => ({ ...prev, fallDetected: true }));
       }
-
-      // Reset cooldown after 5 seconds
-      setTimeout(() => {
-        fallCooldownRef.current = false;
-      }, 5000);
+      onFallDetected?.();
+      setTimeout(() => { fallCooldownRef.current = false; }, 5000);
     }
-  }, [fallThreshold, onFallDetected]);
+  }, [fallThreshold, onFallDetected, state.lastAcceleration]);
 
-  // Start monitoring
   const startMonitoring = useCallback(async () => {
     if (!state.motionSupported) return false;
 
@@ -98,18 +100,16 @@ export const useFallDetection = (options: FallDetectionOptions = {}) => {
     window.addEventListener('devicemotion', handleMotion);
     setState(prev => ({ ...prev, isMonitoring: true }));
 
-    // Inactivity detection timer
     inactivityTimerRef.current = setInterval(() => {
       const timeSinceLastMovement = Date.now() - lastMovementTime.current;
-      if (timeSinceLastMovement > inactivityTimeout && onInactivityDetected) {
-        onInactivityDetected();
+      if (timeSinceLastMovement > inactivityTimeout) {
+        onInactivityDetected?.();
       }
-    }, 10000); // Check every 10 seconds
+    }, 15000); // Increased from 10s to 15s
 
     return true;
   }, [state.motionSupported, requestPermission, handleMotion, inactivityTimeout, onInactivityDetected]);
 
-  // Stop monitoring
   const stopMonitoring = useCallback(() => {
     window.removeEventListener('devicemotion', handleMotion);
     if (inactivityTimerRef.current) {
@@ -118,13 +118,11 @@ export const useFallDetection = (options: FallDetectionOptions = {}) => {
     setState(prev => ({ ...prev, isMonitoring: false }));
   }, [handleMotion]);
 
-  // Reset fall detection
   const resetFallDetection = useCallback(() => {
     setState(prev => ({ ...prev, fallDetected: false }));
     fallCooldownRef.current = false;
   }, []);
 
-  // Auto-start/stop based on enabled prop
   useEffect(() => {
     if (enabled && state.motionSupported && !state.isMonitoring) {
       startMonitoring();
