@@ -1,4 +1,4 @@
-import React, { createContext, useContext, useState, ReactNode, useEffect } from 'react';
+import React, { createContext, useContext, useState, ReactNode, useEffect, useCallback, useMemo } from 'react';
 import { supabase } from '@/integrations/supabase/client';
 
 export interface UserProfile {
@@ -96,13 +96,13 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
   const [emergencyStartTime, setEmergencyStartTime] = useState<Date | null>(null);
   const [language, setLanguage] = useState<'en' | 'ar'>('en');
 
-  const loadUserProfile = async () => {
+  const loadUserProfile = useCallback(async () => {
     const { data: { session } } = await supabase.auth.getSession();
     if (!session?.user) return;
 
     const { data: profile } = await supabase
       .from('profiles')
-      .select('*')
+      .select('id, full_name, phone, avatar_url, language')
       .eq('user_id', session.user.id)
       .single();
 
@@ -119,42 +119,47 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
         setLanguage('ar');
       }
     }
-  };
+  }, []);
 
-  // Load profile when auth state changes
   useEffect(() => {
+    let mounted = true;
+    
     const { data: { subscription } } = supabase.auth.onAuthStateChange((event, session) => {
-      if (session?.user) {
-        setTimeout(() => {
-          loadUserProfile();
-        }, 0);
+      if (session?.user && mounted) {
+        // Debounce the profile load
+        const timer = setTimeout(loadUserProfile, 100);
+        return () => clearTimeout(timer);
       }
     });
 
-    // Initial load
-    loadUserProfile();
+    // Initial load with slight delay to prevent race conditions
+    const initTimer = setTimeout(loadUserProfile, 50);
 
-    return () => subscription.unsubscribe();
-  }, []);
+    return () => {
+      mounted = false;
+      clearTimeout(initTimer);
+      subscription.unsubscribe();
+    };
+  }, [loadUserProfile]);
+
+  const value = useMemo(() => ({
+    user,
+    setUser,
+    contacts,
+    setContacts,
+    doctor,
+    setDoctor,
+    isEmergencyActive,
+    setIsEmergencyActive,
+    emergencyStartTime,
+    setEmergencyStartTime,
+    language,
+    setLanguage,
+    loadUserProfile,
+  }), [user, contacts, doctor, isEmergencyActive, emergencyStartTime, language, loadUserProfile]);
 
   return (
-    <AppContext.Provider
-      value={{
-        user,
-        setUser,
-        contacts,
-        setContacts,
-        doctor,
-        setDoctor,
-        isEmergencyActive,
-        setIsEmergencyActive,
-        emergencyStartTime,
-        setEmergencyStartTime,
-        language,
-        setLanguage,
-        loadUserProfile,
-      }}
-    >
+    <AppContext.Provider value={value}>
       {children}
     </AppContext.Provider>
   );
