@@ -57,7 +57,7 @@ const RescuerPage = () => {
     if (location) {
       fetchNearbyRescuers(location.lat, location.lng);
     }
-  }, [position, fetchNearbyRescuers]);
+  }, [location, fetchNearbyRescuers]);
 
   const handleRegister = async () => {
     setIsRegistering(true);
