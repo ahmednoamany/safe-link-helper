@@ -3,7 +3,7 @@ import { Settings, ChevronRight, User, Bell, Shield, HelpCircle, LogOut, Pencil 
 import Layout from '@/components/Layout';
 import UserAvatar from '@/components/UserAvatar';
 import { useApp } from '@/context/AppContext';
-import { supabase } from '@/integrations/supabase/client';
+import { supabase } from '@/integrations/supabase/client-safe';
 import { useToast } from '@/hooks/use-toast';
 
 const ProfilePage = () => {

@@ -1,5 +1,5 @@
 import { useCallback, useState, useEffect } from 'react';
-import { supabase } from '@/integrations/supabase/client';
+import { supabase } from '@/integrations/supabase/client-safe';
 import { useToast } from '@/hooks/use-toast';
 import { EmergencyContact } from '@/context/AppContext';
 
