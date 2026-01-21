@@ -3,7 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { ChevronLeft, Send, AlertCircle, CheckCircle, Loader2 } from 'lucide-react';
 import Layout from '@/components/Layout';
 import { Button } from '@/components/ui/button';
-import { supabase } from '@/integrations/supabase/client';
+import { supabase } from '@/integrations/supabase/client-safe';
 import { useApp } from '@/context/AppContext';
 import { useTranslation } from '@/lib/translations';
 
