@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { ChevronLeft, Plus, Trash2, Phone, Star, Loader2 } from 'lucide-react';
 import Layout from '@/components/Layout';
@@ -31,17 +31,84 @@ const ContactsPage = () => {
   const navigate = useNavigate();
   const { toast } = useToast();
   const { language } = useApp();
-  const { contacts, loading, addContact, deleteContact, setPrimaryContact } = useEmergencyContacts();
+  const { contacts, loading, addContact, deleteContact, setPrimaryContact, replaceAllContacts } = useEmergencyContacts();
   const { t } = useTranslation(language);
   const isRTL = language === 'ar';
+
+  const canUseContactPicker = useMemo(() => {
+    return typeof (navigator as any)?.contacts?.select === 'function';
+  }, []);
   
   const [isDialogOpen, setIsDialogOpen] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
+  const [isImporting, setIsImporting] = useState(false);
   const [newContact, setNewContact] = useState({
     name: '',
     relationship: '',
     phone: '',
   });
+
+  const handleImportFromDevice = async () => {
+    if (!canUseContactPicker) {
+      toast({
+        title: isRTL ? 'غير مدعوم' : 'Not supported',
+        description: isRTL
+          ? 'ميزة استيراد جهات الاتصال تحتاج متصفح/جهاز يدعم Contact Picker.'
+          : 'Contact import requires a browser/device that supports the Contact Picker API.',
+        variant: 'destructive',
+      });
+      return;
+    }
+
+    try {
+      setIsImporting(true);
+
+      // Note: Contact Picker API always shows a picker UI; it can't auto-read all contacts silently.
+      const picked = (await (navigator as any).contacts.select(['name', 'tel'], { multiple: true })) as Array<{
+        name?: string[];
+        tel?: string[];
+      }>;
+
+      const normalized = (picked || [])
+        .map((c) => ({
+          name: (c.name?.[0] ?? '').trim(),
+          phone: (c.tel?.[0] ?? '').trim(),
+        }))
+        .filter((c) => c.name && c.phone);
+
+      // De-dup by phone
+      const dedupedMap = new Map<string, { name: string; phone: string }>();
+      for (const c of normalized) dedupedMap.set(c.phone, c);
+      const deduped = Array.from(dedupedMap.values());
+
+      const payload = deduped.map((c, idx) => ({
+        name: c.name,
+        relationship: '',
+        phone: c.phone,
+        avatar: '',
+        isPrimary: idx === 0,
+        priority: idx + 1,
+      }));
+
+      const ok = await replaceAllContacts(payload);
+      if (ok) {
+        toast({
+          title: isRTL ? 'تم الاستيراد' : 'Imported',
+          description: isRTL
+            ? `تم استبدال جهات اتصال الطوارئ بعدد ${payload.length}`
+            : `Emergency contacts replaced (${payload.length})`,
+        });
+      }
+    } catch (e: any) {
+      toast({
+        title: isRTL ? 'خطأ' : 'Error',
+        description: e?.message || (isRTL ? 'فشل استيراد جهات الاتصال' : 'Failed to import contacts'),
+        variant: 'destructive',
+      });
+    } finally {
+      setIsImporting(false);
+    }
+  };
 
   const handleAddContact = async () => {
     if (!newContact.name || !newContact.phone) {
@@ -166,6 +233,21 @@ const ContactsPage = () => {
             </DialogContent>
           </Dialog>
         </div>
+
+        {canUseContactPicker && (
+          <div className="px-6 pb-2">
+            <Button
+              type="button"
+              variant="secondary"
+              className="w-full"
+              onClick={handleImportFromDevice}
+              disabled={isImporting}
+            >
+              {isImporting ? <Loader2 className="w-4 h-4 animate-spin mr-2" /> : null}
+              {isRTL ? 'استيراد من جهات الاتصال (سيتم الاستبدال)' : 'Import from contacts (replaces)'}
+            </Button>
+          </div>
+        )}
 
         <div className="px-6 space-y-3">
           {contacts.length === 0 ? (

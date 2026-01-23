@@ -102,7 +102,7 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
 
     const { data: profile } = await supabase
       .from('profiles')
-      .select('id, full_name, phone, avatar_url, language')
+      .select('id, full_name, phone, avatar_url, language, age, blood_type, chronic_conditions')
       .eq('user_id', session.user.id)
       .single();
 
@@ -114,6 +114,11 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
         phoneNumber: profile.phone || prev.phoneNumber,
         avatar: profile.avatar_url || prev.avatar,
         preferredLanguage: profile.language || prev.preferredLanguage,
+        age: typeof profile.age === 'number' ? profile.age : prev.age,
+        bloodType: profile.blood_type || prev.bloodType,
+        medicalConditions: Array.isArray(profile.chronic_conditions)
+          ? profile.chronic_conditions.filter(Boolean).join(', ')
+          : prev.medicalConditions,
       }));
       if (profile.language === 'ar') {
         setLanguage('ar');

@@ -81,6 +81,73 @@ export const useEmergencyContacts = () => {
     return null;
   }, [toast]);
 
+  const replaceAllContacts = useCallback(async (newContacts: Omit<EmergencyContact, 'id'>[]) => {
+    const { data: { session } } = await supabase.auth.getSession();
+    if (!session?.user) return false;
+
+    // 1) Delete existing contacts for the user
+    const { error: deleteError } = await supabase
+      .from('emergency_contacts')
+      .delete()
+      .eq('user_id', session.user.id);
+
+    if (deleteError) {
+      console.error('Error deleting contacts:', deleteError);
+      toast({
+        title: "خطأ",
+        description: "فشل في حذف جهات الاتصال القديمة",
+        variant: "destructive",
+      });
+      return false;
+    }
+
+    // 2) Insert new contacts (if any)
+    if (newContacts.length === 0) {
+      setContacts([]);
+      return true;
+    }
+
+    const payload = newContacts.map((c) => ({
+      user_id: session.user.id,
+      name: c.name,
+      relationship: c.relationship,
+      phone: c.phone,
+      avatar: c.avatar,
+      is_primary: c.isPrimary,
+      priority: c.priority,
+    }));
+
+    const { data, error: insertError } = await supabase
+      .from('emergency_contacts')
+      .insert(payload)
+      .select('*')
+      .order('priority', { ascending: true });
+
+    if (insertError) {
+      console.error('Error inserting contacts:', insertError);
+      toast({
+        title: "خطأ",
+        description: "فشل في إضافة جهات الاتصال الجديدة",
+        variant: "destructive",
+      });
+      return false;
+    }
+
+    setContacts(
+      (data ?? []).map((c) => ({
+        id: c.id,
+        name: c.name,
+        relationship: c.relationship,
+        phone: c.phone,
+        avatar: c.avatar || '',
+        isPrimary: c.is_primary || false,
+        priority: c.priority || 1,
+      }))
+    );
+
+    return true;
+  }, [toast]);
+
   const deleteContact = useCallback(async (id: string) => {
     const { error } = await supabase
       .from('emergency_contacts')
@@ -174,6 +241,7 @@ export const useEmergencyContacts = () => {
     deleteContact,
     updateContact,
     setPrimaryContact,
+    replaceAllContacts,
     loadContacts,
   };
 };
