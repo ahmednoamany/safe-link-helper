@@ -26,6 +26,7 @@ const AuthPage = () => {
   const [emergencyNotes, setEmergencyNotes] = useState("");
   const [loading, setLoading] = useState(false);
   const [salatCount, setSalatCount] = useState(0);
+  const [salatRequiredConfirmed, setSalatRequiredConfirmed] = useState(false);
   const navigate = useNavigate();
   const { toast } = useToast();
 
@@ -82,6 +83,16 @@ const AuthPage = () => {
         });
         navigate("/home");
       } else {
+        if (!salatRequiredConfirmed) {
+          toast({
+            title: "مطلوب",
+            description: "لازم تضغط زر (هل صليت عالنبي اليوم؟) قبل إنشاء الحساب.",
+            variant: "destructive",
+          });
+          setLoading(false);
+          return;
+        }
+
         const parsed = signupSchema.safeParse({
           fullName,
           email,
@@ -177,7 +188,9 @@ const AuthPage = () => {
         <div className="flex bg-secondary rounded-full p-1 mb-6">
           <button
             type="button"
-            onClick={() => setIsLogin(true)}
+            onClick={() => {
+              setIsLogin(true);
+            }}
             className={`flex-1 py-2.5 text-sm font-medium rounded-full transition-all ${
               isLogin
                 ? "bg-primary text-primary-foreground shadow-sm"
@@ -188,7 +201,10 @@ const AuthPage = () => {
           </button>
           <button
             type="button"
-            onClick={() => setIsLogin(false)}
+            onClick={() => {
+              setIsLogin(false);
+              setSalatRequiredConfirmed(false);
+            }}
             className={`flex-1 py-2.5 text-sm font-medium rounded-full transition-all ${
               !isLogin
                 ? "bg-primary text-primary-foreground shadow-sm"
@@ -311,7 +327,7 @@ const AuthPage = () => {
           {/* Submit Button */}
           <Button
             type="submit"
-            disabled={loading}
+            disabled={loading || (!isLogin && !salatRequiredConfirmed)}
             className="w-full h-12 bg-primary hover:bg-primary/90 text-primary-foreground font-medium rounded-xl"
           >
             {loading ? (
@@ -357,6 +373,7 @@ const AuthPage = () => {
           className="rounded-xl"
           onClick={() => {
             setSalatCount((c) => c + 1);
+            setSalatRequiredConfirmed(true);
             toast({
               title: "جزاك الله خيراً",
               description: salatCount === 0 ? "اللهم صلِّ وسلم على نبينا محمد" : `تم الضغط ${salatCount + 1} مرة`,
@@ -365,6 +382,12 @@ const AuthPage = () => {
         >
           هل صليت عالنبي اليوم؟
         </Button>
+
+        {!isLogin && !salatRequiredConfirmed && (
+          <p className="mt-2 text-xs text-muted-foreground text-center">
+            مطلوب قبل إنشاء الحساب.
+          </p>
+        )}
       </div>
     </div>
   );
