@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useMemo } from "react";
 import { useNavigate, Link } from "react-router-dom";
 import { supabase } from "@/integrations/supabase/client-safe";
 import { Button } from "@/components/ui/button";
@@ -6,6 +6,9 @@ import { Input } from "@/components/ui/input";
 import { Checkbox } from "@/components/ui/checkbox";
 import { useToast } from "@/hooks/use-toast";
 import { Shield, Mail, Lock, User, Loader2 } from "lucide-react";
+import SignupExtraFields from "@/components/auth/SignupExtraFields";
+import { loginSchema, signupSchema } from "@/lib/authSchemas";
+import { parseCommaList } from "@/lib/profileParsers";
 
 const AuthPage = () => {
   const [isLogin, setIsLogin] = useState(true);
@@ -14,9 +17,23 @@ const AuthPage = () => {
   const [confirmPassword, setConfirmPassword] = useState("");
   const [fullName, setFullName] = useState("");
   const [agreeToPolicy, setAgreeToPolicy] = useState(false);
+  const [phone, setPhone] = useState("");
+  const [age, setAge] = useState("");
+  const [bloodType, setBloodType] = useState("");
+  const [chronicConditions, setChronicConditions] = useState("");
+  const [allergies, setAllergies] = useState("");
+  const [medications, setMedications] = useState("");
+  const [emergencyNotes, setEmergencyNotes] = useState("");
   const [loading, setLoading] = useState(false);
+  const [salatCount, setSalatCount] = useState(0);
   const navigate = useNavigate();
   const { toast } = useToast();
+
+  const passwordHint = useMemo(
+    () =>
+      "لا تقل عن 8 أحرف + حرف كبير وصغير + رقم + رمز",
+    []
+  );
 
   // Check if already logged in
   useEffect(() => {
@@ -41,6 +58,17 @@ const AuthPage = () => {
 
     try {
       if (isLogin) {
+        const parsed = loginSchema.safeParse({ email, password });
+        if (!parsed.success) {
+          toast({
+            title: "خطأ",
+            description: parsed.error.issues[0]?.message ?? "بيانات غير صحيحة",
+            variant: "destructive",
+          });
+          setLoading(false);
+          return;
+        }
+
         const { error } = await supabase.auth.signInWithPassword({
           email,
           password,
@@ -54,21 +82,25 @@ const AuthPage = () => {
         });
         navigate("/home");
       } else {
-        // Validation for signup
-        if (password !== confirmPassword) {
-          toast({
-            title: "خطأ",
-            description: "كلمات المرور غير متطابقة",
-            variant: "destructive",
-          });
-          setLoading(false);
-          return;
-        }
+        const parsed = signupSchema.safeParse({
+          fullName,
+          email,
+          password,
+          confirmPassword,
+          phone,
+          age,
+          bloodType,
+          chronicConditions,
+          allergies,
+          medications,
+          emergencyNotes,
+          agreeToPolicy,
+        });
 
-        if (!agreeToPolicy) {
+        if (!parsed.success) {
           toast({
             title: "خطأ",
-            description: "يجب الموافقة على سياسة الخصوصية",
+            description: parsed.error.issues[0]?.message ?? "تأكد من البيانات",
             variant: "destructive",
           });
           setLoading(false);
@@ -90,10 +122,19 @@ const AuthPage = () => {
 
         // Create profile
         if (data.user) {
-          await supabase.from('profiles').insert({
-            user_id: data.user.id,
-            full_name: fullName,
-          });
+          await supabase.from('profiles').insert([
+            {
+              user_id: data.user.id,
+              full_name: fullName,
+              phone,
+              age: parsed.data.age,
+              blood_type: bloodType,
+              chronic_conditions: parseCommaList(chronicConditions),
+              allergies: parseCommaList(allergies),
+              medications: parseCommaList(medications),
+              emergency_notes: (emergencyNotes ?? "").trim() || null,
+            },
+          ]);
         }
 
         toast({
@@ -179,6 +220,26 @@ const AuthPage = () => {
             </div>
           )}
 
+          {/* Extra fields - only for signup */}
+          {!isLogin && (
+            <SignupExtraFields
+              phone={phone}
+              setPhone={setPhone}
+              age={age}
+              setAge={setAge}
+              bloodType={bloodType}
+              setBloodType={setBloodType}
+              chronicConditions={chronicConditions}
+              setChronicConditions={setChronicConditions}
+              allergies={allergies}
+              setAllergies={setAllergies}
+              medications={medications}
+              setMedications={setMedications}
+              emergencyNotes={emergencyNotes}
+              setEmergencyNotes={setEmergencyNotes}
+            />
+          )}
+
           {/* Email */}
           <div className="relative">
             <Input
@@ -201,10 +262,14 @@ const AuthPage = () => {
               onChange={(e) => setPassword(e.target.value)}
               className="pr-10 bg-secondary/50 border-border rounded-xl h-12"
               required
-              minLength={6}
+              minLength={8}
             />
             <Lock className="absolute right-3 top-1/2 -translate-y-1/2 w-5 h-5 text-muted-foreground" />
           </div>
+
+          {!isLogin && (
+            <p className="text-xs text-muted-foreground">{passwordHint}</p>
+          )}
 
           {/* Confirm Password - only for signup */}
           {!isLogin && (
@@ -284,6 +349,23 @@ const AuthPage = () => {
           </>
         )}
       </p>
+
+      <div className="mt-4">
+        <Button
+          type="button"
+          variant="secondary"
+          className="rounded-xl"
+          onClick={() => {
+            setSalatCount((c) => c + 1);
+            toast({
+              title: "جزاك الله خيراً",
+              description: salatCount === 0 ? "اللهم صلِّ وسلم على نبينا محمد" : `تم الضغط ${salatCount + 1} مرة`,
+            });
+          }}
+        >
+          هل صليت عالنبي اليوم؟
+        </Button>
+      </div>
     </div>
   );
 };
