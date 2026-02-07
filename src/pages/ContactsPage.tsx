@@ -1,6 +1,6 @@
-import { useMemo, useState } from 'react';
+import { useMemo, useState, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { ChevronLeft, Plus, Trash2, Phone, Star, Loader2 } from 'lucide-react';
+import { ChevronLeft, Plus, Trash2, Phone, Star, Loader2, Upload, FileText } from 'lucide-react';
 import Layout from '@/components/Layout';
 import UserAvatar from '@/components/UserAvatar';
 import { useApp } from '@/context/AppContext';
@@ -8,6 +8,7 @@ import { Button } from '@/components/ui/button';
 import { useToast } from '@/hooks/use-toast';
 import { useTranslation } from '@/lib/translations';
 import { useEmergencyContacts } from '@/hooks/useEmergencyContacts';
+import { parseVCF } from '@/lib/vcfParser';
 import {
   Dialog,
   DialogContent,
@@ -34,6 +35,7 @@ const ContactsPage = () => {
   const { contacts, loading, addContact, deleteContact, setPrimaryContact, replaceAllContacts } = useEmergencyContacts();
   const { t } = useTranslation(language);
   const isRTL = language === 'ar';
+  const vcfInputRef = useRef<HTMLInputElement>(null);
 
   const canUseContactPicker = useMemo(() => {
     return typeof (navigator as any)?.contacts?.select === 'function';
@@ -107,6 +109,54 @@ const ContactsPage = () => {
       });
     } finally {
       setIsImporting(false);
+    }
+  };
+
+  const handleVCFImport = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+
+    try {
+      setIsImporting(true);
+      const text = await file.text();
+      const parsed = parseVCF(text);
+
+      if (parsed.length === 0) {
+        toast({
+          title: isRTL ? 'لا توجد جهات اتصال' : 'No contacts found',
+          description: isRTL ? 'لم يتم العثور على جهات اتصال في الملف' : 'No valid contacts found in the file',
+          variant: 'destructive',
+        });
+        return;
+      }
+
+      const payload = parsed.map((c, idx) => ({
+        name: c.name,
+        relationship: '',
+        phone: c.phone,
+        avatar: '',
+        isPrimary: idx === 0,
+        priority: idx + 1,
+      }));
+
+      const ok = await replaceAllContacts(payload);
+      if (ok) {
+        toast({
+          title: isRTL ? 'تم الاستيراد' : 'Imported',
+          description: isRTL
+            ? `تم استبدال جهات الاتصال بعدد ${payload.length}`
+            : `Replaced contacts (${payload.length})`,
+        });
+      }
+    } catch (err: any) {
+      toast({
+        title: isRTL ? 'خطأ' : 'Error',
+        description: err?.message || (isRTL ? 'فشل قراءة الملف' : 'Failed to read file'),
+        variant: 'destructive',
+      });
+    } finally {
+      setIsImporting(false);
+      if (vcfInputRef.current) vcfInputRef.current.value = '';
     }
   };
 
@@ -234,8 +284,9 @@ const ContactsPage = () => {
           </Dialog>
         </div>
 
-        {canUseContactPicker && (
-          <div className="px-6 pb-2">
+        {/* Import Buttons */}
+        <div className="px-6 pb-2 space-y-2">
+          {canUseContactPicker && (
             <Button
               type="button"
               variant="secondary"
@@ -243,11 +294,32 @@ const ContactsPage = () => {
               onClick={handleImportFromDevice}
               disabled={isImporting}
             >
-              {isImporting ? <Loader2 className="w-4 h-4 animate-spin mr-2" /> : null}
-              {isRTL ? 'استيراد من جهات الاتصال (سيتم الاستبدال)' : 'Import from contacts (replaces)'}
+              {isImporting ? <Loader2 className="w-4 h-4 animate-spin mr-2" /> : <Upload className="w-4 h-4 mr-2" />}
+              {isRTL ? 'استيراد من جهات الاتصال' : 'Import from device contacts'}
             </Button>
-          </div>
-        )}
+          )}
+
+          {/* VCF Import */}
+          <input
+            ref={vcfInputRef}
+            type="file"
+            accept=".vcf,text/vcard"
+            onChange={handleVCFImport}
+            className="hidden"
+            id="vcf-upload"
+          />
+          <Button
+            type="button"
+            variant="outline"
+            className="w-full"
+            onClick={() => vcfInputRef.current?.click()}
+            disabled={isImporting}
+          >
+            {isImporting ? <Loader2 className="w-4 h-4 animate-spin mr-2" /> : <FileText className="w-4 h-4 mr-2" />}
+            {isRTL ? 'استيراد من ملف VCF' : 'Import from VCF file'}
+          </Button>
+        </div>
+
 
         <div className="px-6 space-y-3">
           {contacts.length === 0 ? (

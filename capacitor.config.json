@@ -1,0 +1,9 @@
+{
+  "appId": "app.lovable.ac33caaef9ad433294f89bb513f5b38d",
+  "appName": "rescuelink1",
+  "webDir": "dist",
+  "server": {
+    "url": "https://ac33caae-f9ad-4332-94f8-9bb513f5b38d.lovableproject.com?forceHideBadge=true",
+    "cleartext": true
+  }
+}
