@@ -1,12 +1,13 @@
 import { useState, useMemo } from "react";
 import { useNavigate } from "react-router-dom";
-import { ChevronLeft, Bell, Phone, Plus, Heart, Share2, QrCode, Copy, Check } from "lucide-react";
+import { ChevronLeft, Bell, Phone, Plus, Heart, Share2, QrCode, Copy, Check, FileText } from "lucide-react";
 import Layout from "@/components/Layout";
 import UserAvatar from "@/components/UserAvatar";
 import { useApp } from "@/context/AppContext";
 import { Button } from "@/components/ui/button";
 import { useToast } from "@/hooks/use-toast";
 import MedicalIdShare from "@/components/MedicalIdShare";
+import MedicalVault from "@/components/premium/MedicalVault";
 import {
   Dialog,
   DialogContent,
@@ -206,6 +207,18 @@ const MedicalIdPage = () => {
                 <p className="text-muted-foreground text-sm">لا توجد أمراض مسجلة</p>
               )}
             </div>
+          </div>
+
+          {/* Medical Document Vault */}
+          <div
+            className="bg-card rounded-2xl p-4 shadow-sm fade-in"
+            style={{ animationDelay: "0.3s" }}
+          >
+            <p className="section-title mb-3 flex items-center gap-2">
+              <FileText className="w-4 h-4 text-primary" />
+              المستندات الطبية
+            </p>
+            <MedicalVault />
           </div>
 
           {/* Share Button */}

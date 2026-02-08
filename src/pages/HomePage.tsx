@@ -1,10 +1,11 @@
 import { useCallback, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Bell, MapPin, Navigation, Plus, MessageSquare, Shield } from 'lucide-react';
+import { Bell, MapPin, Navigation, Plus, MessageSquare, Shield, Crown, Users } from 'lucide-react';
 import Layout from '@/components/Layout';
 import ContactCard from '@/components/ContactCard';
 import { SafetyCheckDialog } from '@/components/SafetyCheckDialog';
 import { useApp } from '@/context/AppContext';
+import { useSubscription } from '@/context/SubscriptionContext';
 import { useSendSMS } from '@/hooks/useSendSMS';
 import { useNotifications } from '@/hooks/useNotifications';
 import { useGeolocation } from '@/hooks/useGeolocation';
@@ -17,6 +18,7 @@ const HomePage = () => {
   const navigate = useNavigate();
   const { toast } = useToast();
   const { user, contacts, setIsEmergencyActive, setEmergencyStartTime, language } = useApp();
+  const { subscription } = useSubscription();
   const { t } = useTranslation(language);
   const isRTL = language === 'ar';
 
@@ -256,6 +258,64 @@ const HomePage = () => {
           </div>
         </div>
 
+        {/* Premium Features Section */}
+        <div className="mt-6 fade-in" style={{ animationDelay: '0.35s' }}>
+          <div className="flex justify-between items-center mb-3">
+            <h2 className="text-lg font-bold text-foreground">
+              {isRTL ? 'ميزات متقدمة' : 'Premium Features'}
+            </h2>
+            {!subscription.isPremium && (
+              <button 
+                onClick={() => navigate('/premium')}
+                className="text-amber-600 text-sm font-medium hover:underline flex items-center gap-1"
+              >
+                <Crown className="w-4 h-4" />
+                {isRTL ? 'ترقية' : 'Upgrade'}
+              </button>
+            )}
+          </div>
+          <div className="grid grid-cols-2 gap-3">
+            <button
+              onClick={() => navigate('/family-link')}
+              className={`p-4 rounded-2xl text-left transition-all ${
+                subscription.isPremium 
+                  ? 'bg-gradient-to-br from-primary/10 to-primary/5 border border-primary/20' 
+                  : 'bg-muted/50 border border-dashed border-border'
+              }`}
+            >
+              <Users className={`w-6 h-6 mb-2 ${subscription.isPremium ? 'text-primary' : 'text-muted-foreground'}`} />
+              <p className={`font-medium text-sm ${subscription.isPremium ? 'text-foreground' : 'text-muted-foreground'}`}>
+                {isRTL ? 'رابط العائلة' : 'Family Link'}
+              </p>
+              <p className="text-xs text-muted-foreground mt-1">
+                {isRTL ? 'تتبع مباشر' : 'Live tracking'}
+              </p>
+            </button>
+            <button
+              onClick={() => navigate('/premium')}
+              className={`p-4 rounded-2xl text-left transition-all ${
+                subscription.isPremium 
+                  ? 'bg-gradient-to-br from-amber-500/10 to-amber-600/5 border border-amber-500/20' 
+                  : 'bg-gradient-to-br from-amber-500/10 to-amber-600/5 border border-amber-500/20'
+              }`}
+            >
+              <Crown className="w-6 h-6 mb-2 text-amber-500" />
+              <p className="font-medium text-sm text-foreground">
+                {subscription.isPremium 
+                  ? (isRTL ? 'Premium نشط' : 'Premium Active')
+                  : (isRTL ? 'ترقية الآن' : 'Upgrade Now')
+                }
+              </p>
+              <p className="text-xs text-muted-foreground mt-1">
+                {subscription.isPremium 
+                  ? (isRTL ? 'جميع الميزات' : 'All features')
+                  : (isRTL ? 'ابدأ من $5/شهر' : 'From $5/mo')
+                }
+              </p>
+            </button>
+          </div>
+        </div>
+
         {/* Quick Actions */}
         <div className="flex justify-center gap-4 mt-8 pb-8 fade-in" style={{ animationDelay: '0.4s' }}>
           <button 
@@ -275,21 +335,21 @@ const HomePage = () => {
             onClick={handleLocationClick}
             className="w-14 h-14 rounded-2xl bg-warning/10 flex items-center justify-center hover:bg-warning/20 transition-colors"
           >
-          <Navigation className="w-6 h-6 text-warning" />
-        </button>
+            <Navigation className="w-6 h-6 text-warning" />
+          </button>
+        </div>
       </div>
-    </div>
 
-    {/* Safety Check Dialog */}
-    <SafetyCheckDialog
-      isOpen={safetyDialogOpen}
-      onClose={() => setSafetyDialogOpen(false)}
-      onConfirmSafe={handleConfirmSafe}
-      onEmergency={handleEmergencyFromDialog}
-      type={safetyAlertType}
-      countdownSeconds={30}
-    />
-  </Layout>
+      {/* Safety Check Dialog */}
+      <SafetyCheckDialog
+        isOpen={safetyDialogOpen}
+        onClose={() => setSafetyDialogOpen(false)}
+        onConfirmSafe={handleConfirmSafe}
+        onEmergency={handleEmergencyFromDialog}
+        type={safetyAlertType}
+        countdownSeconds={30}
+      />
+    </Layout>
   );
 };
 
