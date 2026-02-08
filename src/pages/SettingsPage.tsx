@@ -1,9 +1,10 @@
 import { useNavigate } from 'react-router-dom';
-import { ChevronLeft, Bell, Moon, Volume2, Vibrate, Globe, ChevronRight, MessageSquare, Fingerprint, Sun, Headphones } from 'lucide-react';
+import { ChevronLeft, Bell, Moon, Volume2, Vibrate, Globe, ChevronRight, MessageSquare, Fingerprint, Sun, Headphones, Crown } from 'lucide-react';
 import Layout from '@/components/Layout';
 import { Switch } from '@/components/ui/switch';
 import { useState } from 'react';
 import { useApp } from '@/context/AppContext';
+import { useSubscription } from '@/context/SubscriptionContext';
 import { useTheme } from '@/hooks/useTheme';
 import { useBiometricAuth } from '@/hooks/useBiometricAuth';
 import { useNotifications } from '@/hooks/useNotifications';
@@ -19,6 +20,7 @@ import {
 const SettingsPage = () => {
   const navigate = useNavigate();
   const { language, setLanguage } = useApp();
+  const { subscription } = useSubscription();
   const { isDark, toggleTheme } = useTheme();
   const { isAvailable: biometricAvailable, isEnabled: biometricEnabled, toggleBiometric, loading: biometricLoading } = useBiometricAuth();
   const { permission, requestPermission } = useNotifications();
@@ -186,8 +188,29 @@ const SettingsPage = () => {
             </button>
           </div>
 
+          {/* Premium Subscription */}
+          <div className="bg-gradient-to-r from-amber-50 to-amber-100/50 dark:from-amber-900/20 dark:to-amber-800/10 rounded-2xl shadow-sm overflow-hidden fade-in border border-amber-200 dark:border-amber-800" style={{ animationDelay: '0.28s' }}>
+            <button
+              onClick={() => navigate('/premium')}
+              className="w-full flex items-center justify-between p-4 hover:bg-amber-100/50 dark:hover:bg-amber-900/30 transition-colors"
+            >
+              <div className="flex items-center gap-3">
+                <Crown className="w-5 h-5 text-amber-500" />
+                <div className={isRTL ? 'text-right' : 'text-left'}>
+                  <span className="font-medium text-foreground block">
+                    {subscription.isPremium ? (isRTL ? 'اشتراك Premium' : 'Premium Subscription') : (isRTL ? 'ترقية إلى Premium' : 'Upgrade to Premium')}
+                  </span>
+                  <span className="text-sm text-muted-foreground">
+                    {subscription.isPremium ? (isRTL ? 'إدارة اشتراكك' : 'Manage your subscription') : (isRTL ? 'افتح جميع الميزات' : 'Unlock all features')}
+                  </span>
+                </div>
+              </div>
+              <ChevronRight className={`w-5 h-5 text-amber-500 ${isRTL ? 'rotate-180' : ''}`} />
+            </button>
+          </div>
+
           {/* Customer Support */}
-          <div className="bg-card rounded-2xl shadow-sm overflow-hidden fade-in" style={{ animationDelay: '0.27s' }}>
+          <div className="bg-card rounded-2xl shadow-sm overflow-hidden fade-in" style={{ animationDelay: '0.3s' }}>
             <button
               onClick={() => navigate('/support')}
               className="w-full flex items-center justify-between p-4 hover:bg-secondary/50 transition-colors"
