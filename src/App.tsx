@@ -29,6 +29,7 @@ const MapPage = lazy(() => import("./pages/MapPage"));
 const NotFound = lazy(() => import("./pages/NotFound"));
 const PremiumPage = lazy(() => import("./pages/PremiumPage"));
 const FamilyLinkPage = lazy(() => import("./pages/FamilyLinkPage"));
+const HospitalDashboardPage = lazy(() => import("./pages/HospitalDashboardPage"));
 
 // Minimal loading spinner
 const PageLoader = () => (
@@ -77,6 +78,7 @@ const App = () => (
                 <Route path="/map" element={<ProtectedRoute><MapPage /></ProtectedRoute>} />
                 <Route path="/premium" element={<ProtectedRoute><PremiumPage /></ProtectedRoute>} />
                 <Route path="/family-link" element={<ProtectedRoute><FamilyLinkPage /></ProtectedRoute>} />
+                <Route path="/hospital-dashboard" element={<ProtectedRoute><HospitalDashboardPage /></ProtectedRoute>} />
                 <Route path="/privacy" element={<PrivacyPolicyPage />} />
                 {/* ADD ALL CUSTOM ROUTES ABOVE THE CATCH-ALL "*" ROUTE */}
                 <Route path="*" element={<NotFound />} />
