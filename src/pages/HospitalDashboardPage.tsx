@@ -1,11 +1,11 @@
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect } from 'react';
 import { MapContainer, TileLayer, Marker, Popup, Circle, useMap } from 'react-leaflet';
 import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
 import { 
   Phone, Ambulance, Users, Clock, MapPin, Heart, AlertTriangle, 
   CheckCircle, Activity, Droplets, Pill, ShieldAlert, ChevronRight,
-  Radio, BellRing
+  Radio, BellRing, RefreshCw
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
@@ -51,74 +51,49 @@ function MapUpdater({ center }: { center: [number, number] }) {
   return null;
 }
 
-interface SOSCall {
+interface IncidentRow {
   id: string;
-  patientName: string;
-  bloodType: string;
-  allergies: string[];
-  chronicConditions: string[];
-  latitude: number;
-  longitude: number;
-  distance: number;
-  timeElapsed: number;
-  status: 'active' | 'responded' | 'resolved';
-  incidentType: string;
-  description: string;
+  user_id: string;
+  latitude: number | null;
+  longitude: number | null;
+  status: string;
+  incident_type: string | null;
+  description: string | null;
+  created_at: string;
+  patient_name: string;
+  blood_type: string | null;
+  allergies: string[] | null;
+  chronic_conditions: string[] | null;
 }
-
-// Mock data for demonstration
-const mockSOSCalls: SOSCall[] = [
-  {
-    id: '1',
-    patientName: 'أحمد محمد',
-    bloodType: 'A+',
-    allergies: ['بنسلين', 'أسبرين'],
-    chronicConditions: ['سكري نوع 2', 'ضغط مرتفع'],
-    latitude: 30.0544,
-    longitude: 31.2457,
-    distance: 1.2,
-    timeElapsed: 180,
-    status: 'active',
-    incidentType: 'سقوط',
-    description: 'سقوط من ارتفاع - إصابة بالرأس محتملة',
-  },
-  {
-    id: '2',
-    patientName: 'فاطمة علي',
-    bloodType: 'O-',
-    allergies: ['لاتكس'],
-    chronicConditions: ['ربو'],
-    latitude: 30.0380,
-    longitude: 31.2300,
-    distance: 3.5,
-    timeElapsed: 420,
-    status: 'active',
-    incidentType: 'ضيق تنفس',
-    description: 'نوبة ربو حادة - تحتاج أوكسجين',
-  },
-  {
-    id: '3',
-    patientName: 'خالد إبراهيم',
-    bloodType: 'B+',
-    allergies: [],
-    chronicConditions: ['قلب'],
-    latitude: 30.0600,
-    longitude: 31.2500,
-    distance: 0.8,
-    timeElapsed: 60,
-    status: 'active',
-    incidentType: 'ألم صدر',
-    description: 'ألم حاد في الصدر - اشتباه نوبة قلبية',
-  },
-];
 
 const hospitalLocation: [number, number] = [30.0444, 31.2357];
 
 const HospitalDashboardPage = () => {
   const { toast } = useToast();
-  const [selectedCall, setSelectedCall] = useState<SOSCall | null>(null);
-  const [sosCalls, setSOSCalls] = useState<SOSCall[]>(mockSOSCalls);
+  const [selectedCall, setSelectedCall] = useState<IncidentRow | null>(null);
+  const [incidents, setIncidents] = useState<IncidentRow[]>([]);
+  const [loading, setLoading] = useState(true);
   const [mapCenter, setMapCenter] = useState<[number, number]>(hospitalLocation);
+
+  const fetchIncidents = async () => {
+    setLoading(true);
+    const { data, error } = await supabase.rpc('get_active_incidents_with_profiles');
+    if (error) {
+      console.error('Error fetching incidents:', error);
+      toast({ title: 'خطأ', description: 'فشل في تحميل البيانات', variant: 'destructive' });
+    } else {
+      setIncidents((data as IncidentRow[]) ?? []);
+      // Update selected call if still exists
+      if (selectedCall) {
+        const updated = (data as IncidentRow[])?.find(i => i.id === selectedCall.id);
+        if (updated) setSelectedCall(updated);
+        else setSelectedCall(null);
+      }
+    }
+    setLoading(false);
+  };
+
+  useEffect(() => { fetchIncidents(); }, []);
 
   // Subscribe to live incidents
   useEffect(() => {
@@ -126,55 +101,69 @@ const HospitalDashboardPage = () => {
       .channel('hospital-dashboard-incidents')
       .on(
         'postgres_changes',
-        { event: 'INSERT', schema: 'public', table: 'emergency_incidents' },
-        (payload) => {
+        { event: '*', schema: 'public', table: 'emergency_incidents' },
+        () => {
+          fetchIncidents();
           toast({
-            title: '🆘 حالة طوارئ جديدة!',
-            description: 'تم استقبال نداء SOS جديد',
-            variant: 'destructive',
+            title: '🆘 تحديث!',
+            description: 'تم تحديث بيانات الطوارئ',
           });
         }
       )
       .subscribe();
 
     return () => { supabase.removeChannel(channel); };
-  }, [toast]);
+  }, []);
 
-  const formatElapsed = (seconds: number) => {
+  const getElapsed = (createdAt: string) => {
+    const seconds = Math.floor((Date.now() - new Date(createdAt).getTime()) / 1000);
     const m = Math.floor(seconds / 60);
     const s = seconds % 60;
     return `${m}:${s.toString().padStart(2, '0')}`;
   };
 
-  // Live timer
+  // Live timer tick
+  const [, setTick] = useState(0);
   useEffect(() => {
-    const interval = setInterval(() => {
-      setSOSCalls(prev => prev.map(c => 
-        c.status === 'active' ? { ...c, timeElapsed: c.timeElapsed + 1 } : c
-      ));
-    }, 1000);
+    const interval = setInterval(() => setTick(t => t + 1), 1000);
     return () => clearInterval(interval);
   }, []);
 
-  const handleSelectCall = (call: SOSCall) => {
+  const handleSelectCall = (call: IncidentRow) => {
     setSelectedCall(call);
-    setMapCenter([call.latitude, call.longitude]);
+    if (call.latitude && call.longitude) {
+      setMapCenter([call.latitude, call.longitude]);
+    }
   };
 
-  const handleAcceptCase = (call: SOSCall) => {
-    setSOSCalls(prev => prev.map(c => c.id === call.id ? { ...c, status: 'responded' } : c));
-    toast({ title: '✅ تم قبول الحالة', description: `تم تعيينك للحالة: ${call.patientName}` });
+  const handleAcceptCase = async (call: IncidentRow) => {
+    const { error } = await supabase.rpc('accept_emergency_case', { incident_id: call.id });
+    if (error) {
+      toast({ title: 'خطأ', description: error.message, variant: 'destructive' });
+    } else {
+      toast({ title: '✅ تم قبول الحالة', description: `تم تعيينك للحالة: ${call.patient_name}` });
+      fetchIncidents();
+    }
   };
 
-  const handleDispatch = (call: SOSCall) => {
-    toast({ title: '🚑 تم إرسال الإسعاف', description: `إسعاف في الطريق إلى ${call.patientName}` });
+  const handleDispatch = (call: IncidentRow) => {
+    toast({ title: '🚑 تم إرسال الإسعاف', description: `إسعاف في الطريق إلى ${call.patient_name}` });
   };
 
-  const handleContactFamily = (call: SOSCall) => {
-    toast({ title: '📞 جاري التواصل', description: `يتم الاتصال بعائلة ${call.patientName}` });
+  const handleContactFamily = (call: IncidentRow) => {
+    toast({ title: '📞 جاري التواصل', description: `يتم الاتصال بعائلة ${call.patient_name}` });
   };
 
-  const activeCount = sosCalls.filter(c => c.status === 'active').length;
+  const activeCount = incidents.filter(c => c.status === 'active').length;
+
+  const getDistance = (lat: number | null, lng: number | null) => {
+    if (!lat || !lng) return '—';
+    const R = 6371;
+    const dLat = ((lat - hospitalLocation[0]) * Math.PI) / 180;
+    const dLon = ((lng - hospitalLocation[1]) * Math.PI) / 180;
+    const a = Math.sin(dLat / 2) ** 2 + Math.cos(hospitalLocation[0] * Math.PI / 180) * Math.cos(lat * Math.PI / 180) * Math.sin(dLon / 2) ** 2;
+    return (R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a))).toFixed(1);
+  };
 
   return (
     <div className="h-screen flex flex-col bg-background overflow-hidden">
@@ -182,37 +171,36 @@ const HospitalDashboardPage = () => {
       <header className="h-14 bg-primary text-primary-foreground flex items-center justify-between px-4 shrink-0 shadow-md z-20">
         <div className="flex items-center gap-3">
           <ShieldAlert className="w-6 h-6" />
-          <h1 className="text-lg font-bold tracking-tight hidden sm:block">
-            RescueLink — Hospital Dashboard
-          </h1>
+          <h1 className="text-lg font-bold tracking-tight hidden sm:block">RescueLink — Hospital Dashboard</h1>
           <h1 className="text-lg font-bold tracking-tight sm:hidden">Dashboard</h1>
         </div>
         <div className="flex items-center gap-3">
+          <Button variant="ghost" size="icon" className="text-primary-foreground" onClick={fetchIncidents}>
+            <RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin' : ''}`} />
+          </Button>
           <Badge variant="outline" className="border-primary-foreground/30 text-primary-foreground gap-1.5">
-            <Radio className="w-3 h-3 animate-pulse" />
-            Live
+            <Radio className="w-3 h-3 animate-pulse" /> Live
           </Badge>
           <Badge className="bg-destructive text-destructive-foreground gap-1">
-            <BellRing className="w-3 h-3" />
-            {activeCount} Active
+            <BellRing className="w-3 h-3" /> {activeCount} Active
           </Badge>
         </div>
       </header>
 
-      {/* Main Content */}
       <div className="flex flex-1 overflow-hidden">
-        {/* Sidebar — SOS Feed */}
+        {/* Sidebar */}
         <aside className="w-80 lg:w-96 border-r bg-card flex flex-col shrink-0 overflow-hidden">
           <div className="px-4 py-3 border-b bg-muted/50">
             <h2 className="text-sm font-semibold text-foreground flex items-center gap-2">
-              <Activity className="w-4 h-4 text-destructive" />
-              Live Emergency Feed
+              <Activity className="w-4 h-4 text-destructive" /> Live Emergency Feed
             </h2>
           </div>
-
           <ScrollArea className="flex-1">
             <div className="p-2 space-y-1.5">
-              {sosCalls.map((call) => (
+              {incidents.length === 0 && !loading && (
+                <p className="text-center text-sm text-muted-foreground py-8">لا توجد حالات طوارئ حالياً</p>
+              )}
+              {incidents.map((call) => (
                 <button
                   key={call.id}
                   onClick={() => handleSelectCall(call)}
@@ -223,33 +211,24 @@ const HospitalDashboardPage = () => {
                   }`}
                 >
                   <div className="flex items-start justify-between mb-1.5">
-                    <Badge
-                      variant={call.status === 'active' ? 'destructive' : 'secondary'}
-                      className="text-[10px] px-1.5 py-0"
-                    >
-                      {call.status === 'active' ? 'نشط' : 'تمت الاستجابة'}
+                    <Badge variant={call.status === 'active' ? 'destructive' : 'secondary'} className="text-[10px] px-1.5 py-0">
+                      {call.status === 'active' ? 'نشط' : call.status === 'responded' ? 'تمت الاستجابة' : 'مُنتهي'}
                     </Badge>
-                    <span className="font-semibold text-sm text-foreground">{call.patientName}</span>
+                    <span className="font-semibold text-sm text-foreground">{call.patient_name}</span>
                   </div>
-
                   <div className="flex items-center justify-between text-xs text-muted-foreground">
                     <div className="flex items-center gap-3">
                       <span className="flex items-center gap-1">
-                        <MapPin className="w-3 h-3" />
-                        {call.distance} كم
+                        <MapPin className="w-3 h-3" /> {getDistance(call.latitude, call.longitude)} كم
                       </span>
                       <span className="flex items-center gap-1">
-                        <Clock className="w-3 h-3" />
-                        {formatElapsed(call.timeElapsed)}
+                        <Clock className="w-3 h-3" /> {getElapsed(call.created_at)}
                       </span>
                     </div>
-                    <span className="text-destructive font-medium">{call.incidentType}</span>
+                    <span className="text-destructive font-medium">{call.incident_type ?? 'طوارئ'}</span>
                   </div>
-
-                  {call.status === 'active' && (
-                    <div className="mt-2 text-xs text-muted-foreground line-clamp-1 text-right">
-                      {call.description}
-                    </div>
+                  {call.description && call.status === 'active' && (
+                    <div className="mt-2 text-xs text-muted-foreground line-clamp-1 text-right">{call.description}</div>
                   )}
                 </button>
               ))}
@@ -257,151 +236,111 @@ const HospitalDashboardPage = () => {
           </ScrollArea>
         </aside>
 
-        {/* Center — Map */}
+        {/* Map */}
         <main className="flex-1 relative">
-          <MapContainer
-            center={mapCenter}
-            zoom={13}
-            style={{ height: '100%', width: '100%' }}
-            zoomControl={false}
-          >
-            <TileLayer
-              attribution='&copy; OpenStreetMap'
-              url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
-            />
+          <MapContainer center={mapCenter} zoom={13} style={{ height: '100%', width: '100%' }} zoomControl={false}>
+            <TileLayer attribution='&copy; OpenStreetMap' url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png" />
             <MapUpdater center={mapCenter} />
-
-            {/* Hospital marker */}
             <Marker position={hospitalLocation} icon={ambulanceIcon}>
-              <Popup>
-                <div className="text-center p-1 font-semibold">🏥 المستشفى</div>
-              </Popup>
+              <Popup><div className="text-center p-1 font-semibold">🏥 المستشفى</div></Popup>
             </Marker>
-
-            {/* SOS markers */}
-            {sosCalls.filter(c => c.status === 'active').map((call) => (
+            {incidents.filter(c => c.latitude && c.longitude).map((call) => (
               <Marker
                 key={call.id}
-                position={[call.latitude, call.longitude]}
+                position={[call.latitude!, call.longitude!]}
                 icon={patientIcon}
                 eventHandlers={{ click: () => handleSelectCall(call) }}
               >
                 <Popup>
                   <div className="text-center p-1">
-                    <p className="font-semibold">{call.patientName}</p>
-                    <p className="text-xs text-muted-foreground">{call.incidentType}</p>
+                    <p className="font-semibold">{call.patient_name}</p>
+                    <p className="text-xs text-muted-foreground">{call.incident_type ?? 'طوارئ'}</p>
                   </div>
                 </Popup>
               </Marker>
             ))}
-
-            {/* Selected patient radius */}
-            {selectedCall && (
+            {selectedCall && selectedCall.latitude && selectedCall.longitude && (
               <Circle
                 center={[selectedCall.latitude, selectedCall.longitude]}
                 radius={300}
-                pathOptions={{
-                  color: 'hsl(0, 72%, 51%)',
-                  fillColor: 'hsl(0, 72%, 51%)',
-                  fillOpacity: 0.08,
-                  weight: 2,
-                  dashArray: '6, 8',
-                }}
+                pathOptions={{ color: 'hsl(0, 72%, 51%)', fillColor: 'hsl(0, 72%, 51%)', fillOpacity: 0.08, weight: 2, dashArray: '6, 8' }}
               />
             )}
           </MapContainer>
-
-          {/* Floating stats */}
           <div className="absolute top-4 left-4 z-[1000] flex gap-2">
             <Badge className="bg-card text-foreground shadow-lg border gap-1.5 px-3 py-1.5">
-              <AlertTriangle className="w-3.5 h-3.5 text-destructive" />
-              {activeCount} حالة نشطة
+              <AlertTriangle className="w-3.5 h-3.5 text-destructive" /> {activeCount} حالة نشطة
             </Badge>
           </div>
         </main>
 
-        {/* Right Panel — Patient Details */}
+        {/* Right Panel */}
         <aside className="w-80 lg:w-96 border-l bg-card flex flex-col shrink-0 overflow-hidden">
           {selectedCall ? (
             <>
               <div className="px-4 py-3 border-b bg-destructive/5">
                 <div className="flex items-center justify-between">
                   <Badge variant="destructive" className="gap-1">
-                    <Clock className="w-3 h-3" />
-                    {formatElapsed(selectedCall.timeElapsed)}
+                    <Clock className="w-3 h-3" /> {getElapsed(selectedCall.created_at)}
                   </Badge>
-                  <h2 className="font-bold text-foreground text-right">{selectedCall.patientName}</h2>
+                  <h2 className="font-bold text-foreground text-right">{selectedCall.patient_name}</h2>
                 </div>
-                <p className="text-xs text-muted-foreground text-right mt-1">{selectedCall.description}</p>
+                <p className="text-xs text-muted-foreground text-right mt-1">{selectedCall.description ?? 'لا يوجد وصف'}</p>
               </div>
-
               <ScrollArea className="flex-1">
                 <div className="p-4 space-y-4">
-                  {/* Medical ID Card */}
                   <Card className="border-primary/20">
                     <CardHeader className="pb-2">
                       <CardTitle className="text-sm flex items-center gap-2 text-primary">
-                        <Heart className="w-4 h-4" />
-                        Medical ID
+                        <Heart className="w-4 h-4" /> Medical ID
                       </CardTitle>
                     </CardHeader>
                     <CardContent className="space-y-3">
-                      {/* Blood Type */}
                       <div className="flex items-center justify-between p-2.5 bg-destructive/5 rounded-lg">
                         <Badge variant="destructive" className="text-sm font-bold px-3">
-                          {selectedCall.bloodType}
+                          {selectedCall.blood_type ?? 'غير محدد'}
                         </Badge>
                         <div className="flex items-center gap-2 text-sm font-medium">
                           <span>فصيلة الدم</span>
                           <Droplets className="w-4 h-4 text-destructive" />
                         </div>
                       </div>
-
-                      {/* Allergies */}
-                      <div className="p-2.5 bg-warning/5 rounded-lg">
+                      <div className="p-2.5 bg-orange-500/5 rounded-lg">
                         <div className="flex items-center gap-2 text-sm font-medium mb-2 justify-end">
                           <span>الحساسية</span>
-                          <AlertTriangle className="w-4 h-4 text-warning" />
+                          <AlertTriangle className="w-4 h-4 text-orange-500" />
                         </div>
                         <div className="flex flex-wrap gap-1.5 justify-end">
-                          {selectedCall.allergies.length > 0 ? (
-                            selectedCall.allergies.map((a, i) => (
-                              <Badge key={i} variant="outline" className="text-xs border-warning/30 text-warning">
-                                {a}
-                              </Badge>
+                          {(selectedCall.allergies?.length ?? 0) > 0 ? (
+                            selectedCall.allergies!.map((a, i) => (
+                              <Badge key={i} variant="outline" className="text-xs border-orange-500/30 text-orange-500">{a}</Badge>
                             ))
                           ) : (
-                            <span className="text-xs text-muted-foreground">لا توجد حساسية</span>
+                            <span className="text-xs text-muted-foreground">لا توجد حساسية مسجلة</span>
                           )}
                         </div>
                       </div>
-
-                      {/* Chronic Conditions */}
                       <div className="p-2.5 bg-primary/5 rounded-lg">
                         <div className="flex items-center gap-2 text-sm font-medium mb-2 justify-end">
                           <span>الأمراض المزمنة</span>
                           <Pill className="w-4 h-4 text-primary" />
                         </div>
                         <div className="flex flex-wrap gap-1.5 justify-end">
-                          {selectedCall.chronicConditions.length > 0 ? (
-                            selectedCall.chronicConditions.map((c, i) => (
-                              <Badge key={i} variant="outline" className="text-xs border-primary/30 text-primary">
-                                {c}
-                              </Badge>
+                          {(selectedCall.chronic_conditions?.length ?? 0) > 0 ? (
+                            selectedCall.chronic_conditions!.map((c, i) => (
+                              <Badge key={i} variant="outline" className="text-xs border-primary/30 text-primary">{c}</Badge>
                             ))
                           ) : (
-                            <span className="text-xs text-muted-foreground">لا توجد أمراض مزمنة</span>
+                            <span className="text-xs text-muted-foreground">لا توجد أمراض مزمنة مسجلة</span>
                           )}
                         </div>
                       </div>
                     </CardContent>
                   </Card>
-
-                  {/* Location Info */}
                   <Card>
                     <CardContent className="pt-4">
                       <div className="flex items-center justify-between text-sm">
-                        <span className="text-muted-foreground">{selectedCall.distance} كم</span>
+                        <span className="text-muted-foreground">{getDistance(selectedCall.latitude, selectedCall.longitude)} كم</span>
                         <div className="flex items-center gap-2 font-medium">
                           <span>المسافة</span>
                           <MapPin className="w-4 h-4 text-primary" />
@@ -409,7 +348,7 @@ const HospitalDashboardPage = () => {
                       </div>
                       <Separator className="my-2" />
                       <div className="flex items-center justify-between text-sm">
-                        <span className="text-muted-foreground">{selectedCall.incidentType}</span>
+                        <span className="text-muted-foreground">{selectedCall.incident_type ?? 'طوارئ'}</span>
                         <div className="flex items-center gap-2 font-medium">
                           <span>نوع الحادث</span>
                           <Activity className="w-4 h-4 text-destructive" />
@@ -419,33 +358,16 @@ const HospitalDashboardPage = () => {
                   </Card>
                 </div>
               </ScrollArea>
-
-              {/* Action Buttons */}
               <div className="p-4 border-t space-y-2 bg-muted/30">
-                <Button
-                  className="w-full gap-2 h-11"
-                  onClick={() => handleAcceptCase(selectedCall)}
-                  disabled={selectedCall.status !== 'active'}
-                >
-                  <CheckCircle className="w-4 h-4" />
-                  قبول الحالة
+                <Button className="w-full gap-2 h-11" onClick={() => handleAcceptCase(selectedCall)} disabled={selectedCall.status !== 'active'}>
+                  <CheckCircle className="w-4 h-4" /> قبول الحالة
                 </Button>
                 <div className="grid grid-cols-2 gap-2">
-                  <Button
-                    variant="outline"
-                    className="gap-2 h-10 border-primary/30 text-primary hover:bg-primary/10"
-                    onClick={() => handleDispatch(selectedCall)}
-                  >
-                    <Ambulance className="w-4 h-4" />
-                    إرسال إسعاف
+                  <Button variant="outline" className="gap-2 h-10 border-primary/30 text-primary hover:bg-primary/10" onClick={() => handleDispatch(selectedCall)}>
+                    <Ambulance className="w-4 h-4" /> إرسال إسعاف
                   </Button>
-                  <Button
-                    variant="outline"
-                    className="gap-2 h-10 border-destructive/30 text-destructive hover:bg-destructive/10"
-                    onClick={() => handleContactFamily(selectedCall)}
-                  >
-                    <Phone className="w-4 h-4" />
-                    اتصال بالعائلة
+                  <Button variant="outline" className="gap-2 h-10 border-destructive/30 text-destructive hover:bg-destructive/10" onClick={() => handleContactFamily(selectedCall)}>
+                    <Phone className="w-4 h-4" /> اتصال بالعائلة
                   </Button>
                 </div>
               </div>
@@ -456,9 +378,7 @@ const HospitalDashboardPage = () => {
                 <div className="w-16 h-16 rounded-full bg-muted flex items-center justify-center mx-auto">
                   <ChevronRight className="w-8 h-8 text-muted-foreground" />
                 </div>
-                <p className="text-sm text-muted-foreground">
-                  اختر حالة طوارئ من القائمة لعرض التفاصيل
-                </p>
+                <p className="text-sm text-muted-foreground">اختر حالة طوارئ من القائمة لعرض التفاصيل</p>
               </div>
             </div>
           )}
