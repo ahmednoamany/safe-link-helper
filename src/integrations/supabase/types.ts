@@ -226,7 +226,31 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
-      [_ in never]: never
+      accept_emergency_case: {
+        Args: { incident_id: string }
+        Returns: undefined
+      }
+      get_active_incidents_with_profiles: {
+        Args: never
+        Returns: {
+          allergies: string[]
+          blood_type: string
+          chronic_conditions: string[]
+          created_at: string
+          description: string
+          id: string
+          incident_type: string
+          latitude: number
+          longitude: number
+          patient_name: string
+          status: string
+          user_id: string
+        }[]
+      }
+      resolve_emergency_case: {
+        Args: { incident_id: string }
+        Returns: undefined
+      }
     }
     Enums: {
       [_ in never]: never
