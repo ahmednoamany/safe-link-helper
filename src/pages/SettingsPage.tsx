@@ -6,6 +6,7 @@ import { useState } from 'react';
 import { useApp } from '@/context/AppContext';
 import { useSubscription } from '@/context/SubscriptionContext';
 import { useTheme } from '@/hooks/useTheme';
+import { useToast } from '@/hooks/use-toast';
 import { useBiometricAuth } from '@/hooks/useBiometricAuth';
 import { useNotifications } from '@/hooks/useNotifications';
 import { useTranslation } from '@/lib/translations';
@@ -20,8 +21,9 @@ import {
 const SettingsPage = () => {
   const navigate = useNavigate();
   const { language, setLanguage } = useApp();
-  const { subscription } = useSubscription();
+  const { subscription, cancelSubscription } = useSubscription();
   const { isDark, toggleTheme } = useTheme();
+  const { toast } = useToast();
   const { isAvailable: biometricAvailable, isEnabled: biometricEnabled, toggleBiometric, loading: biometricLoading } = useBiometricAuth();
   const { permission, requestPermission } = useNotifications();
   const { t } = useTranslation(language);
@@ -188,25 +190,54 @@ const SettingsPage = () => {
             </button>
           </div>
 
-          {/* Premium Subscription */}
+          {/* Manage Subscription */}
           <div className="bg-gradient-to-r from-amber-50 to-amber-100/50 dark:from-amber-900/20 dark:to-amber-800/10 rounded-2xl shadow-sm overflow-hidden fade-in border border-amber-200 dark:border-amber-800" style={{ animationDelay: '0.28s' }}>
-            <button
-              onClick={() => navigate('/premium')}
-              className="w-full flex items-center justify-between p-4 hover:bg-amber-100/50 dark:hover:bg-amber-900/30 transition-colors"
-            >
-              <div className="flex items-center gap-3">
+            <div className="p-4">
+              <div className="flex items-center gap-3 mb-3">
                 <Crown className="w-5 h-5 text-amber-500" />
                 <div className={isRTL ? 'text-right' : 'text-left'}>
                   <span className="font-medium text-foreground block">
-                    {subscription.isPremium ? (isRTL ? 'اشتراك Premium' : 'Premium Subscription') : (isRTL ? 'ترقية إلى Premium' : 'Upgrade to Premium')}
+                    {subscription.isPremium ? (isRTL ? 'اشتراك Premium' : 'Premium Active') : (isRTL ? 'الخطة المجانية' : 'Free Plan')}
                   </span>
                   <span className="text-sm text-muted-foreground">
-                    {subscription.isPremium ? (isRTL ? 'إدارة اشتراكك' : 'Manage your subscription') : (isRTL ? 'افتح جميع الميزات' : 'Unlock all features')}
+                    {subscription.isPremium
+                      ? `${subscription.billingCycle === 'yearly' ? (isRTL ? 'سنوي' : 'Yearly') : (isRTL ? 'شهري' : 'Monthly')} • ${subscription.billingCycle === 'yearly' ? '$50/yr' : '$5/mo'}`
+                      : (isRTL ? 'ميزات محدودة' : 'Limited features')
+                    }
                   </span>
                 </div>
               </div>
-              <ChevronRight className={`w-5 h-5 text-amber-500 ${isRTL ? 'rotate-180' : ''}`} />
-            </button>
+              {subscription.isPremium ? (
+                <div className="flex gap-2">
+                  <button
+                    onClick={() => navigate('/premium')}
+                    className="flex-1 text-sm font-medium text-primary hover:underline py-2"
+                  >
+                    {isRTL ? 'عرض المزايا' : 'View Benefits'}
+                  </button>
+                  <button
+                    onClick={() => {
+                      cancelSubscription();
+                      toast({
+                        title: isRTL ? 'تم إلغاء الاشتراك' : 'Subscription Cancelled',
+                        description: isRTL ? 'ستبقى ميزات Premium حتى نهاية الدورة' : 'Premium features remain until end of cycle',
+                      });
+                    }}
+                    className="flex-1 text-sm font-medium text-destructive hover:underline py-2"
+                  >
+                    {isRTL ? 'إلغاء الاشتراك' : 'Cancel Plan'}
+                  </button>
+                </div>
+              ) : (
+                <button
+                  onClick={() => navigate('/premium')}
+                  className="w-full flex items-center justify-center gap-2 py-2.5 rounded-xl bg-gradient-to-r from-amber-500 to-amber-600 text-white font-medium text-sm hover:from-amber-600 hover:to-amber-700 transition-colors"
+                >
+                  <Crown className="w-4 h-4" />
+                  {isRTL ? 'ترقية إلى Premium' : 'Upgrade to Premium'}
+                </button>
+              )}
+            </div>
           </div>
 
           {/* Customer Support */}
