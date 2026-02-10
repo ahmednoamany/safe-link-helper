@@ -1,5 +1,5 @@
 import { Link, useLocation } from 'react-router-dom';
-import { Home, Users, Shield, Settings } from 'lucide-react';
+import { Home, Users, Shield, User } from 'lucide-react';
 
 const BottomNav = () => {
   const location = useLocation();
@@ -8,7 +8,7 @@ const BottomNav = () => {
     { path: '/home', icon: Home, label: 'Home' },
     { path: '/family-link', icon: Users, label: 'Family' },
     { path: '/medical-id', icon: Shield, label: 'Medical ID' },
-    { path: '/settings', icon: Settings, label: 'Settings' },
+    { path: '/profile', icon: User, label: 'Profile' },
   ];
 
   const isActive = (path: string) => location.pathname === path;
