@@ -25,7 +25,6 @@ const PremiumPage = () => {
   const navigate = useNavigate();
   const { subscription, upgradeToPremium } = useSubscription();
   const [billingCycle, setBillingCycle] = useState<BillingCycle>('monthly');
-  const [showSuccess, setShowSuccess] = useState(false);
 
   const prices = {
     monthly: { price: 5, period: 'month' },
@@ -33,42 +32,8 @@ const PremiumPage = () => {
   };
 
   const handleSubscribe = () => {
-    upgradeToPremium(billingCycle);
-    setShowSuccess(true);
+    navigate(`/checkout?cycle=${billingCycle}`);
   };
-
-  if (showSuccess) {
-    return (
-      <Layout showNav={false}>
-        <div className="min-h-screen bg-gradient-to-b from-primary/10 to-background flex flex-col items-center justify-center p-6">
-          <div className="w-24 h-24 rounded-full bg-gradient-to-br from-amber-400 to-amber-600 flex items-center justify-center mb-6 animate-bounce">
-            <Crown className="w-12 h-12 text-white" />
-          </div>
-          <h1 className="text-2xl font-bold text-foreground mb-2">Welcome to Premium!</h1>
-          <p className="text-muted-foreground text-center mb-8">
-            All premium features are now unlocked. Thank you for your support!
-          </p>
-          <div className="space-y-3 w-full max-w-xs">
-            <Button 
-              className="w-full bg-gradient-to-r from-amber-500 to-amber-600 hover:from-amber-600 hover:to-amber-700"
-              onClick={() => navigate('/home')}
-            >
-              <Sparkles className="w-4 h-4 mr-2" />
-              Explore Premium Features
-            </Button>
-            <Button 
-              variant="outline" 
-              className="w-full"
-              onClick={() => navigate('/family-link')}
-            >
-              <MapPin className="w-4 h-4 mr-2" />
-              Try Family Link
-            </Button>
-          </div>
-        </div>
-      </Layout>
-    );
-  }
 
   if (subscription.isPremium) {
     return (

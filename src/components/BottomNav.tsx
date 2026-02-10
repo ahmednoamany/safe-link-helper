@@ -1,14 +1,14 @@
 import { Link, useLocation } from 'react-router-dom';
-import { Home, Clock, Shield, User, Grid3X3 } from 'lucide-react';
+import { Home, Users, Shield, Settings } from 'lucide-react';
 
 const BottomNav = () => {
   const location = useLocation();
   
   const navItems = [
     { path: '/home', icon: Home, label: 'Home' },
-    { path: '/history', icon: Clock, label: 'History' },
-    { path: '/safety', icon: Shield, label: 'Safety' },
-    { path: '/profile', icon: User, label: 'Profile' },
+    { path: '/family-link', icon: Users, label: 'Family' },
+    { path: '/medical-id', icon: Shield, label: 'Medical ID' },
+    { path: '/settings', icon: Settings, label: 'Settings' },
   ];
 
   const isActive = (path: string) => location.pathname === path;
