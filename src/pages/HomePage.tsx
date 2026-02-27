@@ -25,7 +25,7 @@ const HomePage = () => {
   // Safety states
   const [safetyDialogOpen, setSafetyDialogOpen] = useState(false);
   const [safetyAlertType, setSafetyAlertType] = useState<'fall' | 'inactivity'>('fall');
-  const [smartSafetyEnabled, setSmartSafetyEnabled] = useState(true);
+  const [smartSafetyEnabled, setSmartSafetyEnabled] = useState(false);
 
   const { sendEmergencySMS, loading: smsLoading } = useSendSMS();
   const { requestPermission, sendEmergencyNotification, permission } = useNotifications();

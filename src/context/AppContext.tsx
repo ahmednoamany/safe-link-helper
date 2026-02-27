@@ -58,26 +58,7 @@ const defaultUser: UserProfile = {
   emergencyAlerts: true,
 };
 
-const defaultContacts: EmergencyContact[] = [
-  {
-    id: '1',
-    name: 'Sarah Smith',
-    relationship: 'Wife',
-    phone: '+1 (555) 123-4567',
-    avatar: '',
-    isPrimary: true,
-    priority: 1,
-  },
-  {
-    id: '2',
-    name: 'Dr. Mike Ross',
-    relationship: 'Family Doctor',
-    phone: '+1 (555) 234-5678',
-    avatar: '',
-    isPrimary: false,
-    priority: 2,
-  },
-];
+const defaultContacts: EmergencyContact[] = [];
 
 const defaultDoctor: Doctor = {
   id: '1',

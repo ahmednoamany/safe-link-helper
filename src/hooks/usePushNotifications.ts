@@ -40,7 +40,7 @@ export const usePushNotifications = () => {
         await navigator.serviceWorker.ready;
 
         // Check existing subscription
-        const subscription = await registration.pushManager.getSubscription();
+        const subscription = await (registration as any).pushManager.getSubscription();
         
         setState({
           isSupported: true,
@@ -90,7 +90,7 @@ export const usePushNotifications = () => {
         'BEl62iUYgUivxIkv69yViEuiBIa-Ib9-SkvMeAtA3LFgDzkrxZJjSgSnfckjBJuBkr3qBUYIHBQFLXYp5Nksh8U'
       );
       
-      const subscription = await state.registration.pushManager.subscribe({
+      const subscription = await (state.registration as any).pushManager.subscribe({
         userVisibleOnly: true,
         applicationServerKey: applicationServerKey.buffer as ArrayBuffer,
       });
