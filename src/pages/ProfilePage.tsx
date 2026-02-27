@@ -1,5 +1,5 @@
 import { useNavigate } from 'react-router-dom';
-import { Settings, ChevronRight, User, Bell, Shield, HelpCircle, LogOut, Pencil } from 'lucide-react';
+import { Settings, ChevronRight, User, Bell, Shield, HelpCircle, LogOut, Pencil, CreditCard } from 'lucide-react';
 import Layout from '@/components/Layout';
 import UserAvatar from '@/components/UserAvatar';
 import { useApp } from '@/context/AppContext';
@@ -28,8 +28,12 @@ const ProfilePage = () => {
     label: 'Medical ID',
     path: '/medical-id'
   }, {
-    icon: Bell,
-    label: 'Notifications',
+    icon: CreditCard,
+    label: 'Manage Subscription',
+    path: '/premium'
+  }, {
+    icon: Settings,
+    label: 'Settings',
     path: '/settings'
   }, {
     icon: Shield,
