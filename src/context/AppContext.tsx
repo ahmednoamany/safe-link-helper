@@ -109,21 +109,21 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
 
   useEffect(() => {
     let mounted = true;
+    let debounceTimer: ReturnType<typeof setTimeout>;
     
     const { data: { subscription } } = supabase.auth.onAuthStateChange((event, session) => {
       if (session?.user && mounted) {
-        // Debounce the profile load
-        const timer = setTimeout(loadUserProfile, 100);
-        return () => clearTimeout(timer);
+        clearTimeout(debounceTimer);
+        debounceTimer = setTimeout(loadUserProfile, 300);
       }
     });
 
-    // Initial load with slight delay to prevent race conditions
-    const initTimer = setTimeout(loadUserProfile, 50);
+    // Initial load
+    loadUserProfile();
 
     return () => {
       mounted = false;
-      clearTimeout(initTimer);
+      clearTimeout(debounceTimer);
       subscription.unsubscribe();
     };
   }, [loadUserProfile]);
