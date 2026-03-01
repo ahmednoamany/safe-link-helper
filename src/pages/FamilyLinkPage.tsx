@@ -29,6 +29,8 @@ import {
   Crown,
   Sparkles,
   Lock,
+  Heart,
+  QrCode,
 } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
 
@@ -193,9 +195,14 @@ const FamilyLinkPage = () => {
             <ArrowLeft className="w-5 h-5" />
           </Button>
           <h1 className="text-lg font-semibold ml-2">Family Link</h1>
-          <Button variant="ghost" size="icon" className="ml-auto" onClick={() => setShowInviteDialog(true)}>
-            <Plus className="w-5 h-5" />
-          </Button>
+          <div className="ml-auto flex items-center gap-1">
+            <Button variant="ghost" size="icon" onClick={() => navigate('/family-qr')}>
+              <QrCode className="w-5 h-5" />
+            </Button>
+            <Button variant="ghost" size="icon" onClick={() => setShowInviteDialog(true)}>
+              <Plus className="w-5 h-5" />
+            </Button>
+          </div>
         </div>
 
         {/* Map */}
@@ -245,9 +252,15 @@ const FamilyLinkPage = () => {
                         <span className="flex items-center gap-1"><Battery className={`w-3 h-3 ${member.battery < 40 ? 'text-destructive' : 'text-green-500'}`} />{member.battery}%</span>
                       </div>
                     </div>
-                    <div className="flex gap-2">
+                    <div className="flex gap-1.5">
+                      <button 
+                        className="h-9 w-9 rounded-full flex items-center justify-center hover:bg-destructive/10 transition-colors"
+                        onClick={(e) => { e.stopPropagation(); if ('vibrate' in navigator) navigator.vibrate(50); }}
+                      >
+                        <Heart className="w-4 h-4 text-destructive haptic-pulse" />
+                      </button>
                       <Button variant="ghost" size="icon" className="h-9 w-9"><Navigation className="w-4 h-4 text-primary" /></Button>
-                      <Button variant="ghost" size="icon" className="h-9 w-9"><Phone className="w-4 h-4 text-green-500" /></Button>
+                      <Button variant="ghost" size="icon" className="h-9 w-9"><Phone className="w-4 h-4 text-success" /></Button>
                     </div>
                   </div>
                 </CardContent>

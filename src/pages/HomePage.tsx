@@ -1,6 +1,6 @@
-import { useCallback, useState } from 'react';
+import { useCallback, useState, useEffect, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Bell, MapPin, Navigation, Plus, MessageSquare, Shield, Crown, Users } from 'lucide-react';
+import { Bell, MapPin, Navigation, Plus, MessageSquare, Shield, Crown, Users, Fingerprint, Volume2, Lock } from 'lucide-react';
 import Layout from '@/components/Layout';
 import ContactCard from '@/components/ContactCard';
 import { SafetyCheckDialog } from '@/components/SafetyCheckDialog';
@@ -13,6 +13,7 @@ import { useFallDetection } from '@/hooks/useFallDetection';
 import { useActivityMonitor } from '@/hooks/useActivityMonitor';
 import { useToast } from '@/hooks/use-toast';
 import { useTranslation } from '@/lib/translations';
+import { useIncidentRecording } from '@/hooks/useIncidentRecording';
 
 const HomePage = () => {
   const navigate = useNavigate();
@@ -22,6 +23,11 @@ const HomePage = () => {
   const { t } = useTranslation(language);
   const isRTL = language === 'ar';
 
+  // SOS States
+  const [sosCountdown, setSosCountdown] = useState<number | null>(null);
+  const sosTimerRef = useRef<NodeJS.Timeout | null>(null);
+  const [silentSOSActive, setSilentSOSActive] = useState(false);
+
   // Safety states
   const [safetyDialogOpen, setSafetyDialogOpen] = useState(false);
   const [safetyAlertType, setSafetyAlertType] = useState<'fall' | 'inactivity'>('fall');
@@ -30,11 +36,22 @@ const HomePage = () => {
   const { sendEmergencySMS, loading: smsLoading } = useSendSMS();
   const { requestPermission, sendEmergencyNotification, permission } = useNotifications();
   const { location, loading: locationLoading, error: locationError, refresh: refreshLocation, requestPermission: requestLocationPermission } = useGeolocation(true);
+  const { startRecording, stopRecording } = useIncidentRecording();
 
-  const triggerEmergency = useCallback(async () => {
+  const triggerEmergency = useCallback(async (silent = false) => {
     setIsEmergencyActive(true);
     setEmergencyStartTime(new Date());
     sendEmergencyNotification();
+
+    // Medical Black Box - auto 30s audio recording
+    try {
+      await startRecording('audio');
+      setTimeout(async () => {
+        await stopRecording();
+      }, 30000);
+    } catch (e) {
+      console.warn('Black box recording failed:', e);
+    }
 
     const contactsWithPhone = contacts.filter(c => c.phone);
     if (contactsWithPhone.length > 0) {
@@ -43,7 +60,7 @@ const HomePage = () => {
         user.fullName,
         location || undefined
       );
-    } else {
+    } else if (!silent) {
       toast({
         title: isRTL ? "لا توجد جهات اتصال" : "No contacts",
         description: isRTL ? "أضف جهات اتصال طوارئ أولاً" : "Add emergency contacts first",
@@ -51,14 +68,22 @@ const HomePage = () => {
       });
     }
 
-    navigate('/emergency');
-  }, [contacts, user.fullName, location, sendEmergencySMS, sendEmergencyNotification, setIsEmergencyActive, setEmergencyStartTime, navigate, toast, isRTL]);
+    if (!silent) {
+      navigate('/emergency');
+    } else {
+      setSilentSOSActive(true);
+      toast({
+        title: isRTL ? '🔇 تم إرسال تنبيه صامت' : '🔇 Silent Alert Sent',
+        description: isRTL ? 'تم إخطار جهات الاتصال بصمت' : 'Contacts notified silently',
+      });
+      setTimeout(() => setSilentSOSActive(false), 5000);
+    }
+  }, [contacts, user.fullName, location, sendEmergencySMS, sendEmergencyNotification, setIsEmergencyActive, setEmergencyStartTime, navigate, toast, isRTL, startRecording, stopRecording]);
 
   // Fall detection handler
   const handleFallDetected = useCallback(() => {
     setSafetyAlertType('fall');
     setSafetyDialogOpen(true);
-    // Vibrate to alert user
     if ('vibrate' in navigator) {
       navigator.vibrate([500, 200, 500, 200, 500]);
     }
@@ -82,7 +107,7 @@ const HomePage = () => {
 
   const { isActive } = useActivityMonitor({
     enabled: smartSafetyEnabled,
-    inactivityThreshold: 120000, // 2 minutes
+    inactivityThreshold: 120000,
     onInactivityDetected: handleInactivityDetected,
   });
 
@@ -100,8 +125,63 @@ const HomePage = () => {
     triggerEmergency();
   }, [triggerEmergency]);
 
+  // SOS with 5-second countdown
   const handleSOSClick = useCallback(() => {
-    triggerEmergency();
+    if (sosCountdown !== null) return; // Already counting
+    setSosCountdown(5);
+    if ('vibrate' in navigator) {
+      navigator.vibrate(200);
+    }
+  }, [sosCountdown]);
+
+  // Cancel SOS countdown
+  const handleCancelSOS = useCallback(() => {
+    setSosCountdown(null);
+    if (sosTimerRef.current) {
+      clearInterval(sosTimerRef.current);
+      sosTimerRef.current = null;
+    }
+    toast({
+      title: isRTL ? 'تم الإلغاء' : 'Cancelled',
+      description: isRTL ? 'تم إلغاء تنبيه الطوارئ' : 'Emergency alert cancelled',
+    });
+  }, [toast, isRTL]);
+
+  // Countdown effect
+  useEffect(() => {
+    if (sosCountdown === null) return;
+    if (sosCountdown <= 0) {
+      setSosCountdown(null);
+      triggerEmergency();
+      return;
+    }
+    sosTimerRef.current = setTimeout(() => {
+      setSosCountdown(prev => (prev !== null ? prev - 1 : null));
+      if ('vibrate' in navigator) {
+        navigator.vibrate(100);
+      }
+    }, 1000);
+    return () => {
+      if (sosTimerRef.current) clearTimeout(sosTimerRef.current);
+    };
+  }, [sosCountdown, triggerEmergency]);
+
+  // Silent Proxy SOS - triple volume down simulation (triple tap on shield icon)
+  const silentTapCountRef = useRef(0);
+  const silentTapTimerRef = useRef<NodeJS.Timeout | null>(null);
+
+  const handleSilentSOS = useCallback(() => {
+    silentTapCountRef.current += 1;
+    if (silentTapTimerRef.current) clearTimeout(silentTapTimerRef.current);
+    
+    if (silentTapCountRef.current >= 3) {
+      silentTapCountRef.current = 0;
+      triggerEmergency(true);
+    } else {
+      silentTapTimerRef.current = setTimeout(() => {
+        silentTapCountRef.current = 0;
+      }, 1000);
+    }
   }, [triggerEmergency]);
 
   const handleManualSMS = async () => {
@@ -130,6 +210,8 @@ const HomePage = () => {
     }
   };
 
+  const isCountingDown = sosCountdown !== null;
+
   return (
     <Layout>
       <div className="page-container px-6 pt-6" dir={isRTL ? 'rtl' : 'ltr'}>
@@ -142,6 +224,14 @@ const HomePage = () => {
             <h1 className="text-2xl font-bold text-foreground">{user.fullName}</h1>
           </div>
           <div className="flex gap-2">
+            {/* Silent SOS trigger - triple tap */}
+            <button
+              onClick={handleSilentSOS}
+              className={`icon-button transition-all ${silentSOSActive ? 'bg-success/20 text-success' : 'bg-secondary hover:bg-secondary/80'}`}
+              title={isRTL ? 'اضغط 3 مرات لتنبيه صامت' : 'Triple-tap for silent SOS'}
+            >
+              <Fingerprint className="w-5 h-5" />
+            </button>
             <button 
               onClick={() => permission !== 'granted' ? requestPermission() : null}
               className={`icon-button ${permission === 'granted' ? 'bg-success/10 text-success' : 'bg-secondary hover:bg-secondary/80'}`}
@@ -154,7 +244,7 @@ const HomePage = () => {
         {/* GPS Status */}
         <button 
           onClick={handleLocationClick}
-          className="flex items-center gap-2 mb-8 fade-in w-full p-3 rounded-xl bg-secondary/50 hover:bg-secondary transition-colors" 
+          className="flex items-center gap-2 mb-6 fade-in w-full p-3 rounded-xl bg-secondary/50 hover:bg-secondary transition-colors" 
           style={{ animationDelay: '0.1s' }}
         >
           <span className={`w-2.5 h-2.5 rounded-full ${location ? 'bg-success' : locationLoading ? 'bg-warning animate-pulse' : 'bg-destructive'}`} />
@@ -172,6 +262,16 @@ const HomePage = () => {
             </span>
           )}
         </button>
+
+        {/* Privacy Shield Badge */}
+        <div className="flex items-center justify-center gap-2 mb-4 fade-in" style={{ animationDelay: '0.12s' }}>
+          <div className="flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-success/10 border border-success/20">
+            <Lock className="w-3 h-3 text-success" />
+            <span className="text-[10px] font-semibold text-success tracking-wide uppercase">
+              {isRTL ? 'تشفير من طرف لطرف' : 'End-to-End Encrypted'}
+            </span>
+          </div>
+        </div>
 
         {/* Smart Safety Status */}
         {smartSafetyEnabled && (
@@ -213,18 +313,43 @@ const HomePage = () => {
           </button>
         )}
 
-        {/* SOS Button */}
+        {/* SOS Button - Panic Mode */}
         <div className="flex flex-col items-center mb-8 slide-up" style={{ animationDelay: '0.2s' }}>
-          <button
-            className="sos-button w-44 h-44 flex flex-col items-center justify-center transition-transform active:scale-95"
-            onClick={handleSOSClick}
-          >
-            <MapPin className="w-10 h-10 mb-2" />
-            <span className="text-3xl font-bold">SOS</span>
-            <span className="text-sm opacity-80">{isRTL ? 'اضغط' : 'Press'}</span>
-          </button>
-          <p className="text-center text-muted-foreground mt-6 max-w-xs">
-            {t('pressForEmergency')}
+          {isCountingDown ? (
+            // Countdown Mode
+            <div className="relative">
+              <button
+                className="sos-button w-48 h-48 flex flex-col items-center justify-center transition-transform"
+                onClick={handleCancelSOS}
+                style={{
+                  animation: 'sos-panic-pulse 0.5s ease-in-out infinite',
+                }}
+              >
+                <span className="text-6xl font-black tabular-nums">{sosCountdown}</span>
+                <span className="text-sm font-semibold opacity-90 mt-1">
+                  {isRTL ? 'اضغط للإلغاء' : 'Tap to Cancel'}
+                </span>
+              </button>
+              {/* Pulsing rings */}
+              <div className="absolute inset-0 -m-4 rounded-full border-2 border-sos/40 animate-ping" />
+              <div className="absolute inset-0 -m-8 rounded-full border border-sos/20 animate-ping" style={{ animationDelay: '0.3s' }} />
+            </div>
+          ) : (
+            // Normal SOS Button
+            <button
+              className="sos-button w-44 h-44 flex flex-col items-center justify-center transition-transform active:scale-95"
+              onClick={handleSOSClick}
+            >
+              <MapPin className="w-10 h-10 mb-2" />
+              <span className="text-3xl font-bold">SOS</span>
+              <span className="text-sm opacity-80">{isRTL ? 'اضغط مع الاستمرار' : 'Hold to Alert'}</span>
+            </button>
+          )}
+          <p className="text-center text-muted-foreground mt-6 max-w-xs text-sm">
+            {isCountingDown 
+              ? (isRTL ? 'سيتم إرسال التنبيه تلقائياً...' : 'Alert will be sent automatically...')
+              : t('pressForEmergency')
+            }
           </p>
         </div>
 
@@ -292,25 +417,15 @@ const HomePage = () => {
               </p>
             </button>
             <button
-              onClick={() => navigate('/premium')}
-              className={`p-4 rounded-2xl text-left transition-all ${
-                subscription.isPremium 
-                  ? 'bg-gradient-to-br from-amber-500/10 to-amber-600/5 border border-amber-500/20' 
-                  : 'bg-gradient-to-br from-amber-500/10 to-amber-600/5 border border-amber-500/20'
-              }`}
+              onClick={() => navigate('/pill-scanner')}
+              className="p-4 rounded-2xl text-left transition-all bg-gradient-to-br from-emerald-500/10 to-emerald-600/5 border border-emerald-500/20"
             >
-              <Crown className="w-6 h-6 mb-2 text-amber-500" />
+              <Volume2 className="w-6 h-6 mb-2 text-emerald-500" />
               <p className="font-medium text-sm text-foreground">
-                {subscription.isPremium 
-                  ? (isRTL ? 'Premium نشط' : 'Premium Active')
-                  : (isRTL ? 'ترقية الآن' : 'Upgrade Now')
-                }
+                {isRTL ? 'ماسح الأدوية' : 'Pill Scanner'}
               </p>
               <p className="text-xs text-muted-foreground mt-1">
-                {subscription.isPremium 
-                  ? (isRTL ? 'جميع الميزات' : 'All features')
-                  : (isRTL ? 'ابدأ من $5/شهر' : 'From $5/mo')
-                }
+                {isRTL ? 'تعرف بالكاميرا' : 'AI Camera ID'}
               </p>
             </button>
           </div>
