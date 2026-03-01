@@ -247,4 +247,26 @@
       transform: rotate(360deg);
     }
   }
+
+  @keyframes sos-panic-pulse {
+    0%, 100% { transform: scale(1); }
+    50% { transform: scale(1.08); }
+  }
+
+  @keyframes beacon-flash {
+    0% { background: rgba(217, 83, 79, 0.12); }
+    100% { background: rgba(59, 109, 140, 0.12); }
+  }
+
+  .haptic-pulse {
+    animation: haptic-heart 1.5s ease-in-out infinite;
+  }
+
+  @keyframes haptic-heart {
+    0%, 100% { transform: scale(1); }
+    15% { transform: scale(1.15); }
+    30% { transform: scale(1); }
+    45% { transform: scale(1.1); }
+    60% { transform: scale(1); }
+  }
 }
