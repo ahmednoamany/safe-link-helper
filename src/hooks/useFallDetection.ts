@@ -32,7 +32,7 @@ export const useFallDetection = (options: FallDetectionOptions = {}) => {
   });
 
   const lastMovementTime = useRef<number>(Date.now());
-  const inactivityTimerRef = useRef<NodeJS.Timeout | null>(null);
+  const inactivityTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const fallCooldownRef = useRef<boolean>(false);
   const mountedRef = useRef(true);
   const lastUpdateRef = useRef<number>(0);

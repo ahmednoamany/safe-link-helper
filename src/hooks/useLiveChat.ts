@@ -33,7 +33,7 @@ export const useLiveChat = (language: 'ar' | 'en' = 'ar') => {
   });
   
   const wsRef = useRef<WebSocket | null>(null);
-  const reconnectTimeoutRef = useRef<NodeJS.Timeout | null>(null);
+  const reconnectTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const responseIndexRef = useRef(0);
 
   // Simulate WebSocket connection (in production, connect to real WebSocket server)

@@ -23,7 +23,7 @@ const EmergencyPage = () => {
   const [beaconActive, setBeaconActive] = useState(false);
   const [voiceGuideActive, setVoiceGuideActive] = useState(false);
   const [currentMessage, setCurrentMessage] = useState(0);
-  const beaconRef = useRef<NodeJS.Timeout | null>(null);
+  const beaconRef = useRef<ReturnType<typeof setInterval> | null>(null);
   const speechRef = useRef<SpeechSynthesisUtterance | null>(null);
 
   useEffect(() => {

@@ -29,7 +29,7 @@ export const useActivityMonitor = (options: ActivityMonitorOptions = {}) => {
     isInactivityAlertShown: false,
   });
 
-  const checkIntervalRef = useRef<NodeJS.Timeout | null>(null);
+  const checkIntervalRef = useRef<ReturnType<typeof setInterval> | null>(null);
   const hasTriggeredRef = useRef<boolean>(false);
   const lastActivityTimeRef = useRef<number>(Date.now());
 
