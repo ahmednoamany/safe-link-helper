@@ -25,9 +25,9 @@ const HomePage = () => {
 
   // SOS States
   const [sosCountdown, setSosCountdown] = useState<number | null>(null);
-  const sosTimerRef = useRef<NodeJS.Timeout | null>(null);
+  const sosTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [silentSOSActive, setSilentSOSActive] = useState(false);
-  const longPressRef = useRef<NodeJS.Timeout | null>(null);
+  const longPressRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [isLongPressing, setIsLongPressing] = useState(false);
 
   // Safety states
