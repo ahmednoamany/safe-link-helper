@@ -172,7 +172,7 @@ const HomePage = () => {
 
   // Silent Proxy SOS - triple tap on fingerprint icon
   const silentTapCountRef = useRef(0);
-  const silentTapTimerRef = useRef<NodeJS.Timeout | null>(null);
+  const silentTapTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const handleSilentSOS = useCallback(() => {
     silentTapCountRef.current += 1;

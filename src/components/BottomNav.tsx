@@ -10,7 +10,7 @@ const BottomNav = () => {
   const { subscription } = useSubscription();
   const { setIsEmergencyActive, setEmergencyStartTime } = useApp();
   const [sosPressed, setSosPressed] = useState(false);
-  const longPressTimer = useRef<NodeJS.Timeout | null>(null);
+  const longPressTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const navItems = [
     { path: '/home', icon: Home, label: 'Home' },
