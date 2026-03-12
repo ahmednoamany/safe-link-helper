@@ -1,6 +1,6 @@
 import { useCallback, useState, useEffect, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Bell, MapPin, Navigation, Plus, MessageSquare, Shield, Crown, Users, Fingerprint, Volume2, Lock } from 'lucide-react';
+import { Bell, MapPin, Navigation, Plus, MessageSquare, Shield, Crown, Users, Fingerprint, Volume2, Lock, Settings } from 'lucide-react';
 import Layout from '@/components/Layout';
 import ContactCard from '@/components/ContactCard';
 import { SafetyCheckDialog } from '@/components/SafetyCheckDialog';
@@ -27,6 +27,8 @@ const HomePage = () => {
   const [sosCountdown, setSosCountdown] = useState<number | null>(null);
   const sosTimerRef = useRef<NodeJS.Timeout | null>(null);
   const [silentSOSActive, setSilentSOSActive] = useState(false);
+  const longPressRef = useRef<NodeJS.Timeout | null>(null);
+  const [isLongPressing, setIsLongPressing] = useState(false);
 
   // Safety states
   const [safetyDialogOpen, setSafetyDialogOpen] = useState(false);
@@ -84,34 +86,28 @@ const HomePage = () => {
   const handleFallDetected = useCallback(() => {
     setSafetyAlertType('fall');
     setSafetyDialogOpen(true);
-    if ('vibrate' in navigator) {
-      navigator.vibrate([500, 200, 500, 200, 500]);
-    }
+    if ('vibrate' in navigator) navigator.vibrate([500, 200, 500, 200, 500]);
   }, []);
 
   // Inactivity handler
   const handleInactivityDetected = useCallback(() => {
     setSafetyAlertType('inactivity');
     setSafetyDialogOpen(true);
-    if ('vibrate' in navigator) {
-      navigator.vibrate([300, 100, 300]);
-    }
+    if ('vibrate' in navigator) navigator.vibrate([300, 100, 300]);
   }, []);
 
-  // Initialize fall detection and activity monitoring
-  const { motionSupported, isMonitoring: fallMonitoring } = useFallDetection({
+  const { motionSupported } = useFallDetection({
     enabled: smartSafetyEnabled,
     onFallDetected: handleFallDetected,
     onInactivityDetected: handleInactivityDetected,
   });
 
-  const { isActive } = useActivityMonitor({
+  useActivityMonitor({
     enabled: smartSafetyEnabled,
     inactivityThreshold: 120000,
     onInactivityDetected: handleInactivityDetected,
   });
 
-  // Safety dialog handlers
   const handleConfirmSafe = useCallback(() => {
     setSafetyDialogOpen(false);
     toast({
@@ -125,14 +121,24 @@ const HomePage = () => {
     triggerEmergency();
   }, [triggerEmergency]);
 
-  // SOS with 5-second countdown
-  const handleSOSClick = useCallback(() => {
-    if (sosCountdown !== null) return; // Already counting
-    setSosCountdown(5);
-    if ('vibrate' in navigator) {
-      navigator.vibrate(200);
+  // SOS long-press to start countdown
+  const handleSOSDown = useCallback(() => {
+    setIsLongPressing(true);
+    if ('vibrate' in navigator) navigator.vibrate(50);
+    longPressRef.current = setTimeout(() => {
+      setIsLongPressing(false);
+      setSosCountdown(5);
+      if ('vibrate' in navigator) navigator.vibrate(200);
+    }, 800);
+  }, []);
+
+  const handleSOSUp = useCallback(() => {
+    setIsLongPressing(false);
+    if (longPressRef.current) {
+      clearTimeout(longPressRef.current);
+      longPressRef.current = null;
     }
-  }, [sosCountdown]);
+  }, []);
 
   // Cancel SOS countdown
   const handleCancelSOS = useCallback(() => {
@@ -157,16 +163,14 @@ const HomePage = () => {
     }
     sosTimerRef.current = setTimeout(() => {
       setSosCountdown(prev => (prev !== null ? prev - 1 : null));
-      if ('vibrate' in navigator) {
-        navigator.vibrate(100);
-      }
+      if ('vibrate' in navigator) navigator.vibrate(100);
     }, 1000);
     return () => {
       if (sosTimerRef.current) clearTimeout(sosTimerRef.current);
     };
   }, [sosCountdown, triggerEmergency]);
 
-  // Silent Proxy SOS - triple volume down simulation (triple tap on shield icon)
+  // Silent Proxy SOS - triple tap on fingerprint icon
   const silentTapCountRef = useRef(0);
   const silentTapTimerRef = useRef<NodeJS.Timeout | null>(null);
 
@@ -194,7 +198,6 @@ const HomePage = () => {
       });
       return;
     }
-
     await sendEmergencySMS(
       contactsWithPhone.map(c => ({ name: c.name, phone: c.phone })),
       user.fullName,
@@ -273,12 +276,9 @@ const HomePage = () => {
           </div>
         </div>
 
-        {/* Smart Safety Status */}
-        {smartSafetyEnabled && (
-          <div 
-            className="flex items-center gap-3 mb-4 p-3 rounded-xl bg-success/10 border border-success/20 fade-in"
-            style={{ animationDelay: '0.15s' }}
-          >
+        {/* Smart Safety Toggle */}
+        {smartSafetyEnabled ? (
+          <div className="flex items-center gap-3 mb-4 p-3 rounded-xl bg-success/10 border border-success/20 fade-in" style={{ animationDelay: '0.15s' }}>
             <Shield className="w-5 h-5 text-success" />
             <div className="flex-1">
               <p className="text-sm font-medium text-success">
@@ -291,16 +291,11 @@ const HomePage = () => {
                 }
               </p>
             </div>
-            <button
-              onClick={() => setSmartSafetyEnabled(false)}
-              className="text-xs text-muted-foreground hover:text-foreground"
-            >
+            <button onClick={() => setSmartSafetyEnabled(false)} className="text-xs text-muted-foreground hover:text-foreground">
               {isRTL ? 'إيقاف' : 'Off'}
             </button>
           </div>
-        )}
-
-        {!smartSafetyEnabled && (
+        ) : (
           <button
             onClick={() => setSmartSafetyEnabled(true)}
             className="flex items-center justify-center gap-2 mb-4 p-3 rounded-xl bg-muted/50 hover:bg-muted transition-colors w-full fade-in"
@@ -313,32 +308,31 @@ const HomePage = () => {
           </button>
         )}
 
-        {/* SOS Button - Panic Mode */}
+        {/* SOS Button - Panic Mode with Long Press */}
         <div className="flex flex-col items-center mb-8 slide-up" style={{ animationDelay: '0.2s' }}>
           {isCountingDown ? (
-            // Countdown Mode
             <div className="relative">
               <button
                 className="sos-button w-48 h-48 flex flex-col items-center justify-center transition-transform"
                 onClick={handleCancelSOS}
-                style={{
-                  animation: 'sos-panic-pulse 0.5s ease-in-out infinite',
-                }}
+                style={{ animation: 'sos-panic-pulse 0.5s ease-in-out infinite' }}
               >
                 <span className="text-6xl font-black tabular-nums">{sosCountdown}</span>
                 <span className="text-sm font-semibold opacity-90 mt-1">
                   {isRTL ? 'اضغط للإلغاء' : 'Tap to Cancel'}
                 </span>
               </button>
-              {/* Pulsing rings */}
               <div className="absolute inset-0 -m-4 rounded-full border-2 border-sos/40 animate-ping" />
               <div className="absolute inset-0 -m-8 rounded-full border border-sos/20 animate-ping" style={{ animationDelay: '0.3s' }} />
             </div>
           ) : (
-            // Normal SOS Button
             <button
-              className="sos-button w-44 h-44 flex flex-col items-center justify-center transition-transform active:scale-95"
-              onClick={handleSOSClick}
+              className={`sos-button w-44 h-44 flex flex-col items-center justify-center transition-transform ${isLongPressing ? 'scale-110' : 'active:scale-95'}`}
+              onTouchStart={handleSOSDown}
+              onTouchEnd={handleSOSUp}
+              onMouseDown={handleSOSDown}
+              onMouseUp={handleSOSUp}
+              onMouseLeave={handleSOSUp}
             >
               <MapPin className="w-10 h-10 mb-2" />
               <span className="text-3xl font-bold">SOS</span>
@@ -357,10 +351,7 @@ const HomePage = () => {
         <div className="fade-in" style={{ animationDelay: '0.3s' }}>
           <div className="flex justify-between items-center mb-4">
             <h2 className="text-lg font-bold text-foreground">{t('emergencyContacts')}</h2>
-            <button 
-              onClick={() => navigate('/contacts')}
-              className="text-primary text-sm font-medium hover:underline"
-            >
+            <button onClick={() => navigate('/contacts')} className="text-primary text-sm font-medium hover:underline">
               {t('manage')}
             </button>
           </div>
@@ -372,10 +363,7 @@ const HomePage = () => {
             ) : (
               <div className="text-center py-8 bg-secondary/30 rounded-2xl">
                 <p className="text-muted-foreground mb-2">{t('noContacts')}</p>
-                <button 
-                  onClick={() => navigate('/contacts')}
-                  className="text-primary text-sm font-medium hover:underline"
-                >
+                <button onClick={() => navigate('/contacts')} className="text-primary text-sm font-medium hover:underline">
                   {t('addContact')}
                 </button>
               </div>
@@ -383,17 +371,14 @@ const HomePage = () => {
           </div>
         </div>
 
-        {/* Premium Features Section */}
+        {/* Premium Features */}
         <div className="mt-6 fade-in" style={{ animationDelay: '0.35s' }}>
           <div className="flex justify-between items-center mb-3">
             <h2 className="text-lg font-bold text-foreground">
               {isRTL ? 'ميزات متقدمة' : 'Premium Features'}
             </h2>
             {!subscription.isPremium && (
-              <button 
-                onClick={() => navigate('/premium')}
-                className="text-amber-600 text-sm font-medium hover:underline flex items-center gap-1"
-              >
+              <button onClick={() => navigate('/premium')} className="text-amber-600 text-sm font-medium hover:underline flex items-center gap-1">
                 <Crown className="w-4 h-4" />
                 {isRTL ? 'ترقية' : 'Upgrade'}
               </button>
