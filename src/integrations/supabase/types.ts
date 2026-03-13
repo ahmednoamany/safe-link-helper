@@ -142,6 +142,7 @@ export type Database = {
           phone: string | null
           updated_at: string
           user_id: string | null
+          user_role: string
         }
         Insert: {
           accessibility_mode?: string | null
@@ -159,6 +160,7 @@ export type Database = {
           phone?: string | null
           updated_at?: string
           user_id?: string | null
+          user_role?: string
         }
         Update: {
           accessibility_mode?: string | null
@@ -176,6 +178,7 @@ export type Database = {
           phone?: string | null
           updated_at?: string
           user_id?: string | null
+          user_role?: string
         }
         Relationships: []
       }

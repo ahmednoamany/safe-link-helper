@@ -1,11 +1,12 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { MapContainer, TileLayer, Marker, Popup, Circle, useMap } from 'react-leaflet';
 import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
-import { 
-  Phone, Ambulance, Users, Clock, MapPin, Heart, AlertTriangle, 
+import {
+  Phone, Ambulance, Users, Clock, MapPin, Heart, AlertTriangle,
   CheckCircle, Activity, Droplets, Pill, ShieldAlert, ChevronRight,
-  Radio, BellRing, RefreshCw
+  Radio, BellRing, RefreshCw, Volume2, VolumeX, LogOut
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
@@ -68,12 +69,38 @@ interface IncidentRow {
 
 const hospitalLocation: [number, number] = [30.0444, 31.2357];
 
+// Siren sound via Web Audio API
+const playSirenSound = () => {
+  try {
+    const ctx = new (window.AudioContext || (window as any).webkitAudioContext)();
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    osc.connect(gain);
+    gain.connect(ctx.destination);
+    osc.type = 'sawtooth';
+    gain.gain.setValueAtTime(0.3, ctx.currentTime);
+    // Siren sweep
+    osc.frequency.setValueAtTime(600, ctx.currentTime);
+    osc.frequency.linearRampToValueAtTime(1200, ctx.currentTime + 0.5);
+    osc.frequency.linearRampToValueAtTime(600, ctx.currentTime + 1);
+    osc.frequency.linearRampToValueAtTime(1200, ctx.currentTime + 1.5);
+    gain.gain.linearRampToValueAtTime(0, ctx.currentTime + 2);
+    osc.start(ctx.currentTime);
+    osc.stop(ctx.currentTime + 2);
+  } catch (e) {
+    console.warn('Siren sound failed:', e);
+  }
+};
+
 const HospitalDashboardPage = () => {
   const { toast } = useToast();
+  const navigate = useNavigate();
   const [selectedCall, setSelectedCall] = useState<IncidentRow | null>(null);
   const [incidents, setIncidents] = useState<IncidentRow[]>([]);
   const [loading, setLoading] = useState(true);
   const [mapCenter, setMapCenter] = useState<[number, number]>(hospitalLocation);
+  const [sirenEnabled, setSirenEnabled] = useState(true);
+  const prevActiveCountRef = useRef(0);
 
   const fetchIncidents = async () => {
     setLoading(true);
@@ -82,10 +109,16 @@ const HospitalDashboardPage = () => {
       console.error('Error fetching incidents:', error);
       toast({ title: 'خطأ', description: 'فشل في تحميل البيانات', variant: 'destructive' });
     } else {
-      setIncidents((data as IncidentRow[]) ?? []);
-      // Update selected call if still exists
+      const newIncidents = (data as IncidentRow[]) ?? [];
+      const newActive = newIncidents.filter(i => i.status === 'active').length;
+      // Play siren if new active incidents arrived
+      if (sirenEnabled && newActive > prevActiveCountRef.current && prevActiveCountRef.current >= 0) {
+        playSirenSound();
+      }
+      prevActiveCountRef.current = newActive;
+      setIncidents(newIncidents);
       if (selectedCall) {
-        const updated = (data as IncidentRow[])?.find(i => i.id === selectedCall.id);
+        const updated = newIncidents.find(i => i.id === selectedCall.id);
         if (updated) setSelectedCall(updated);
         else setSelectedCall(null);
       }
@@ -95,7 +128,6 @@ const HospitalDashboardPage = () => {
 
   useEffect(() => { fetchIncidents(); }, []);
 
-  // Subscribe to live incidents
   useEffect(() => {
     const channel = supabase
       .channel('hospital-dashboard-incidents')
@@ -104,16 +136,13 @@ const HospitalDashboardPage = () => {
         { event: '*', schema: 'public', table: 'emergency_incidents' },
         () => {
           fetchIncidents();
-          toast({
-            title: '🆘 تحديث!',
-            description: 'تم تحديث بيانات الطوارئ',
-          });
+          toast({ title: '🆘 تحديث!', description: 'تم تحديث بيانات الطوارئ' });
         }
       )
       .subscribe();
 
     return () => { supabase.removeChannel(channel); };
-  }, []);
+  }, [sirenEnabled]);
 
   const getElapsed = (createdAt: string) => {
     const seconds = Math.floor((Date.now() - new Date(createdAt).getTime()) / 1000);
@@ -122,7 +151,6 @@ const HospitalDashboardPage = () => {
     return `${m}:${s.toString().padStart(2, '0')}`;
   };
 
-  // Live timer tick
   const [, setTick] = useState(0);
   useEffect(() => {
     const interval = setInterval(() => setTick(t => t + 1), 1000);
@@ -150,8 +178,17 @@ const HospitalDashboardPage = () => {
     toast({ title: '🚑 تم إرسال الإسعاف', description: `إسعاف في الطريق إلى ${call.patient_name}` });
   };
 
+  const handleCallPatient = (call: IncidentRow) => {
+    toast({ title: '📞 جاري الاتصال', description: `يتم الاتصال بـ ${call.patient_name}` });
+  };
+
   const handleContactFamily = (call: IncidentRow) => {
     toast({ title: '📞 جاري التواصل', description: `يتم الاتصال بعائلة ${call.patient_name}` });
+  };
+
+  const handleLogout = async () => {
+    await supabase.auth.signOut();
+    navigate('/auth');
   };
 
   const activeCount = incidents.filter(c => c.status === 'active').length;
@@ -174,7 +211,16 @@ const HospitalDashboardPage = () => {
           <h1 className="text-lg font-bold tracking-tight hidden sm:block">RescueLink — Hospital Dashboard</h1>
           <h1 className="text-lg font-bold tracking-tight sm:hidden">Dashboard</h1>
         </div>
-        <div className="flex items-center gap-3">
+        <div className="flex items-center gap-2">
+          <Button
+            variant="ghost"
+            size="icon"
+            className="text-primary-foreground"
+            onClick={() => setSirenEnabled(!sirenEnabled)}
+            title={sirenEnabled ? 'Mute siren' : 'Enable siren'}
+          >
+            {sirenEnabled ? <Volume2 className="w-4 h-4" /> : <VolumeX className="w-4 h-4" />}
+          </Button>
           <Button variant="ghost" size="icon" className="text-primary-foreground" onClick={fetchIncidents}>
             <RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin' : ''}`} />
           </Button>
@@ -184,12 +230,15 @@ const HospitalDashboardPage = () => {
           <Badge className="bg-destructive text-destructive-foreground gap-1">
             <BellRing className="w-3 h-3" /> {activeCount} Active
           </Badge>
+          <Button variant="ghost" size="icon" className="text-primary-foreground" onClick={handleLogout}>
+            <LogOut className="w-4 h-4" />
+          </Button>
         </div>
       </header>
 
       <div className="flex flex-1 overflow-hidden">
-        {/* Sidebar */}
-        <aside className="w-80 lg:w-96 border-r bg-card flex flex-col shrink-0 overflow-hidden">
+        {/* Sidebar - Mobile: full width, Desktop: fixed width */}
+        <aside className="w-full sm:w-80 lg:w-96 border-r bg-card flex flex-col shrink-0 overflow-hidden">
           <div className="px-4 py-3 border-b bg-muted/50">
             <h2 className="text-sm font-semibold text-foreground flex items-center gap-2">
               <Activity className="w-4 h-4 text-destructive" /> Live Emergency Feed
@@ -227,17 +276,14 @@ const HospitalDashboardPage = () => {
                     </div>
                     <span className="text-destructive font-medium">{call.incident_type ?? 'طوارئ'}</span>
                   </div>
-                  {call.description && call.status === 'active' && (
-                    <div className="mt-2 text-xs text-muted-foreground line-clamp-1 text-right">{call.description}</div>
-                  )}
                 </button>
               ))}
             </div>
           </ScrollArea>
         </aside>
 
-        {/* Map */}
-        <main className="flex-1 relative">
+        {/* Map - hidden on mobile when no selection */}
+        <main className="hidden sm:flex flex-1 relative">
           <MapContainer center={mapCenter} zoom={13} style={{ height: '100%', width: '100%' }} zoomControl={false}>
             <TileLayer attribution='&copy; OpenStreetMap' url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png" />
             <MapUpdater center={mapCenter} />
@@ -275,7 +321,7 @@ const HospitalDashboardPage = () => {
         </main>
 
         {/* Right Panel */}
-        <aside className="w-80 lg:w-96 border-l bg-card flex flex-col shrink-0 overflow-hidden">
+        <aside className="hidden sm:flex w-80 lg:w-96 border-l bg-card flex-col shrink-0 overflow-hidden">
           {selectedCall ? (
             <>
               <div className="px-4 py-3 border-b bg-destructive/5">
@@ -362,12 +408,15 @@ const HospitalDashboardPage = () => {
                 <Button className="w-full gap-2 h-11" onClick={() => handleAcceptCase(selectedCall)} disabled={selectedCall.status !== 'active'}>
                   <CheckCircle className="w-4 h-4" /> قبول الحالة
                 </Button>
-                <div className="grid grid-cols-2 gap-2">
-                  <Button variant="outline" className="gap-2 h-10 border-primary/30 text-primary hover:bg-primary/10" onClick={() => handleDispatch(selectedCall)}>
-                    <Ambulance className="w-4 h-4" /> إرسال إسعاف
+                <div className="grid grid-cols-3 gap-2">
+                  <Button variant="outline" className="gap-1 h-10 text-xs border-primary/30 text-primary hover:bg-primary/10" onClick={() => handleDispatch(selectedCall)}>
+                    <Ambulance className="w-4 h-4" /> إسعاف
                   </Button>
-                  <Button variant="outline" className="gap-2 h-10 border-destructive/30 text-destructive hover:bg-destructive/10" onClick={() => handleContactFamily(selectedCall)}>
-                    <Phone className="w-4 h-4" /> اتصال بالعائلة
+                  <Button variant="outline" className="gap-1 h-10 text-xs border-emerald-500/30 text-emerald-600 hover:bg-emerald-50" onClick={() => handleCallPatient(selectedCall)}>
+                    <Phone className="w-4 h-4" /> اتصال
+                  </Button>
+                  <Button variant="outline" className="gap-1 h-10 text-xs border-destructive/30 text-destructive hover:bg-destructive/10" onClick={() => handleContactFamily(selectedCall)}>
+                    <Users className="w-4 h-4" /> العائلة
                   </Button>
                 </div>
               </div>
