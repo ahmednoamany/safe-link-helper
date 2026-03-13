@@ -4,7 +4,7 @@ import { supabase } from "@/integrations/supabase/client-safe";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { useToast } from "@/hooks/use-toast";
-import { Shield, Mail, Lock, Loader2, ArrowLeft, ArrowRight } from "lucide-react";
+import { Shield, Mail, Lock, Loader2, ArrowLeft, ArrowRight, User, Building2 } from "lucide-react";
 import SignupStepper from "@/components/auth/SignupStepper";
 import StepAccount from "@/components/auth/StepAccount";
 import StepPersonal from "@/components/auth/StepPersonal";
@@ -14,9 +14,12 @@ import { parseCommaList } from "@/lib/profileParsers";
 
 const STEP_LABELS = ["الحساب", "البيانات الشخصية", "البيانات الطبية"];
 
+type UserRole = 'patient' | 'hospital';
+
 const AuthPage = () => {
   const [isLogin, setIsLogin] = useState(true);
   const [signupStep, setSignupStep] = useState(0);
+  const [userRole, setUserRole] = useState<UserRole>('patient');
   
   // Account fields
   const [email, setEmail] = useState("");
@@ -45,16 +48,30 @@ const AuthPage = () => {
   const navigate = useNavigate();
   const { toast } = useToast();
 
+  const redirectByRole = async (userId: string) => {
+    const { data: profile } = await supabase
+      .from('profiles')
+      .select('user_role')
+      .eq('user_id', userId)
+      .single();
+
+    if (profile?.user_role === 'hospital') {
+      navigate("/hospital-dashboard");
+    } else {
+      navigate("/home");
+    }
+  };
+
   useEffect(() => {
-    const { data: { subscription } } = supabase.auth.onAuthStateChange((event, session) => {
-      if (session?.user) {
-        navigate("/home");
+    const { data: { subscription } } = supabase.auth.onAuthStateChange(async (event, session) => {
+      if (session?.user && event === 'SIGNED_IN') {
+        await redirectByRole(session.user.id);
       }
     });
 
-    supabase.auth.getSession().then(({ data: { session } }) => {
+    supabase.auth.getSession().then(async ({ data: { session } }) => {
       if (session?.user) {
-        navigate("/home");
+        await redirectByRole(session.user.id);
       }
     });
 
@@ -84,13 +101,15 @@ const AuthPage = () => {
         toast({ title: "خطأ", description: "رقم الهاتف مطلوب", variant: "destructive" });
         return false;
       }
-      if (!age.trim() || isNaN(Number(age))) {
-        toast({ title: "خطأ", description: "العمر مطلوب", variant: "destructive" });
-        return false;
-      }
-      if (!bloodType) {
-        toast({ title: "خطأ", description: "فصيلة الدم مطلوبة", variant: "destructive" });
-        return false;
+      if (userRole === 'patient') {
+        if (!age.trim() || isNaN(Number(age))) {
+          toast({ title: "خطأ", description: "العمر مطلوب", variant: "destructive" });
+          return false;
+        }
+        if (!bloodType) {
+          toast({ title: "خطأ", description: "فصيلة الدم مطلوبة", variant: "destructive" });
+          return false;
+        }
       }
     }
     return true;
@@ -98,7 +117,8 @@ const AuthPage = () => {
 
   const handleNextStep = () => {
     if (!validateStep(signupStep)) return;
-    setSignupStep((s) => Math.min(s + 1, 2));
+    const maxStep = userRole === 'hospital' ? 1 : 2;
+    setSignupStep((s) => Math.min(s + 1, maxStep));
   };
 
   const handlePrevStep = () => {
@@ -122,14 +142,17 @@ const AuthPage = () => {
           return;
         }
 
-        const { error } = await supabase.auth.signInWithPassword({ email, password });
+        const { data, error } = await supabase.auth.signInWithPassword({ email, password });
         if (error) throw error;
 
         toast({
           title: "تم تسجيل الدخول بنجاح",
           description: "مرحباً بك في RescueLink",
         });
-        navigate("/home");
+
+        if (data.user) {
+          await redirectByRole(data.user.id);
+        }
       } else {
         if (!salatRequiredConfirmed) {
           toast({
@@ -151,29 +174,21 @@ const AuthPage = () => {
           return;
         }
 
-        const parsed = signupSchema.safeParse({
-          fullName,
-          email,
-          password,
-          confirmPassword,
-          phone,
-          age,
-          bloodType,
-          chronicConditions,
-          allergies,
-          medications,
-          emergencyNotes,
-          agreeToPolicy,
-        });
-
-        if (!parsed.success) {
-          toast({
-            title: "خطأ",
-            description: parsed.error.issues[0]?.message ?? "تأكد من البيانات",
-            variant: "destructive",
+        // For hospital role, skip medical validation
+        if (userRole === 'patient') {
+          const parsed = signupSchema.safeParse({
+            fullName, email, password, confirmPassword, phone, age, bloodType,
+            chronicConditions, allergies, medications, emergencyNotes, agreeToPolicy,
           });
-          setLoading(false);
-          return;
+          if (!parsed.success) {
+            toast({
+              title: "خطأ",
+              description: parsed.error.issues[0]?.message ?? "تأكد من البيانات",
+              variant: "destructive",
+            });
+            setLoading(false);
+            return;
+          }
         }
 
         const { data, error } = await supabase.auth.signUp({
@@ -188,26 +203,37 @@ const AuthPage = () => {
         if (error) throw error;
 
         if (data.user) {
-          await supabase.from("profiles").insert([
-            {
-              user_id: data.user.id,
-              full_name: fullName,
-              phone,
-              age: parsed.data.age,
-              blood_type: bloodType,
-              chronic_conditions: parseCommaList(chronicConditions),
-              allergies: parseCommaList(allergies),
-              medications: parseCommaList(medications),
-              emergency_notes: (emergencyNotes ?? "").trim() || null,
-            },
-          ]);
+          const profileData: Record<string, unknown> = {
+            user_id: data.user.id,
+            full_name: fullName,
+            phone,
+            user_role: userRole,
+          };
+
+          if (userRole === 'patient') {
+            profileData.age = Number(age);
+            profileData.blood_type = bloodType;
+            profileData.chronic_conditions = parseCommaList(chronicConditions);
+            profileData.allergies = parseCommaList(allergies);
+            profileData.medications = parseCommaList(medications);
+            profileData.emergency_notes = (emergencyNotes ?? "").trim() || null;
+          }
+
+          await supabase.from("profiles").insert([profileData]);
         }
 
         toast({
           title: "تم إنشاء الحساب بنجاح",
           description: "مرحباً بك في RescueLink",
         });
-        navigate("/home");
+
+        if (data.user) {
+          if (userRole === 'hospital') {
+            navigate("/hospital-dashboard");
+          } else {
+            navigate("/home");
+          }
+        }
       }
     } catch (error: any) {
       toast({
@@ -231,6 +257,8 @@ const AuthPage = () => {
     setSalatRequiredConfirmed(false);
   };
 
+  const isLastStep = userRole === 'hospital' ? signupStep >= 1 : signupStep >= 2;
+
   return (
     <div className="min-h-screen bg-background flex flex-col items-center justify-center px-4 py-8">
       {/* Logo */}
@@ -246,15 +274,43 @@ const AuthPage = () => {
 
       {/* Card */}
       <div className="w-full max-w-sm bg-card rounded-3xl shadow-lg p-5">
-        {/* Tabs */}
+        {/* Role Toggle */}
+        <div className="flex bg-muted rounded-2xl p-1 mb-4 gap-1">
+          <button
+            type="button"
+            onClick={() => setUserRole('patient')}
+            className={`flex-1 flex items-center justify-center gap-2 py-2.5 text-sm font-medium rounded-xl transition-all ${
+              userRole === 'patient'
+                ? 'bg-primary text-primary-foreground shadow-sm'
+                : 'text-muted-foreground hover:text-foreground'
+            }`}
+          >
+            <User className="w-4 h-4" />
+            مريض
+          </button>
+          <button
+            type="button"
+            onClick={() => setUserRole('hospital')}
+            className={`flex-1 flex items-center justify-center gap-2 py-2.5 text-sm font-medium rounded-xl transition-all ${
+              userRole === 'hospital'
+                ? 'bg-destructive text-destructive-foreground shadow-sm'
+                : 'text-muted-foreground hover:text-foreground'
+            }`}
+          >
+            <Building2 className="w-4 h-4" />
+            مستشفى
+          </button>
+        </div>
+
+        {/* Login/Signup Tabs */}
         <div className="flex bg-secondary rounded-full p-1 mb-5">
           <button
             type="button"
             onClick={() => setIsLogin(true)}
             className={`flex-1 py-2 text-sm font-medium rounded-full transition-all ${
               isLogin
-                ? "bg-primary text-primary-foreground shadow-sm"
-                : "text-muted-foreground hover:text-foreground"
+                ? 'bg-primary text-primary-foreground shadow-sm'
+                : 'text-muted-foreground hover:text-foreground'
             }`}
           >
             Login
@@ -264,8 +320,8 @@ const AuthPage = () => {
             onClick={resetSignup}
             className={`flex-1 py-2 text-sm font-medium rounded-full transition-all ${
               !isLogin
-                ? "bg-primary text-primary-foreground shadow-sm"
-                : "text-muted-foreground hover:text-foreground"
+                ? 'bg-primary text-primary-foreground shadow-sm'
+                : 'text-muted-foreground hover:text-foreground'
             }`}
           >
             Sign Up
@@ -276,8 +332,8 @@ const AuthPage = () => {
         {!isLogin && (
           <SignupStepper
             currentStep={signupStep}
-            totalSteps={3}
-            stepLabels={STEP_LABELS}
+            totalSteps={userRole === 'hospital' ? 2 : 3}
+            stepLabels={userRole === 'hospital' ? ["الحساب", "بيانات المستشفى"] : STEP_LABELS}
           />
         )}
 
@@ -335,7 +391,7 @@ const AuthPage = () => {
                 />
               )}
 
-              {signupStep === 1 && (
+              {signupStep === 1 && userRole === 'patient' && (
                 <StepPersonal
                   phone={phone}
                   setPhone={setPhone}
@@ -346,7 +402,41 @@ const AuthPage = () => {
                 />
               )}
 
-              {signupStep === 2 && (
+              {signupStep === 1 && userRole === 'hospital' && (
+                <div className="space-y-4">
+                  <div className="relative">
+                    <Input
+                      type="tel"
+                      placeholder="رقم هاتف المستشفى"
+                      value={phone}
+                      onChange={(e) => setPhone(e.target.value)}
+                      className="pr-10 bg-secondary/50 border-border rounded-xl h-12"
+                      required
+                    />
+                    <Building2 className="absolute right-3 top-1/2 -translate-y-1/2 w-5 h-5 text-muted-foreground" />
+                  </div>
+                  <div className="flex items-start gap-2 p-3 bg-primary/5 rounded-xl border border-primary/10">
+                    <Shield className="w-5 h-5 text-primary mt-0.5 shrink-0" />
+                    <p className="text-xs text-muted-foreground leading-relaxed">
+                      حساب المستشفى يمنحك الوصول إلى لوحة التحكم الخاصة بالطوارئ لاستقبال حالات SOS الواردة ومتابعة المرضى مباشرة.
+                    </p>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <input
+                      type="checkbox"
+                      id="agreePolicy"
+                      checked={agreeToPolicy}
+                      onChange={(e) => setAgreeToPolicy(e.target.checked)}
+                      className="rounded border-border"
+                    />
+                    <label htmlFor="agreePolicy" className="text-xs text-muted-foreground">
+                      أوافق على سياسة الخصوصية وشروط الاستخدام
+                    </label>
+                  </div>
+                </div>
+              )}
+
+              {signupStep === 2 && userRole === 'patient' && (
                 <StepMedical
                   chronicConditions={chronicConditions}
                   setChronicConditions={setChronicConditions}
@@ -375,7 +465,7 @@ const AuthPage = () => {
                   </Button>
                 )}
 
-                {signupStep < 2 ? (
+                {!isLastStep ? (
                   <Button
                     type="button"
                     onClick={handleNextStep}
