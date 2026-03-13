@@ -1,0 +1,1 @@
+ALTER TABLE public.profiles ADD COLUMN IF NOT EXISTS user_role text NOT NULL DEFAULT 'patient';
