@@ -119,8 +119,6 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
     setUser,
     contacts,
     setContacts,
-    doctor,
-    setDoctor,
     isEmergencyActive,
     setIsEmergencyActive,
     emergencyStartTime,
