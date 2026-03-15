@@ -52,12 +52,6 @@ const defaultUser: UserProfile = {
 
 const defaultContacts: EmergencyContact[] = [];
 
-const defaultDoctor: Doctor = {
-  id: '1',
-  name: 'Dr. Emily Chen',
-  specialty: 'Cardiologist',
-  hospital: 'City Hospital',
-};
 
 const AppContext = createContext<AppContextType | undefined>(undefined);
 
