@@ -23,20 +23,12 @@ export interface EmergencyContact {
   priority: number;
 }
 
-export interface Doctor {
-  id: string;
-  name: string;
-  specialty: string;
-  hospital: string;
-}
 
 interface AppContextType {
   user: UserProfile;
   setUser: (user: UserProfile) => void;
   contacts: EmergencyContact[];
   setContacts: (contacts: EmergencyContact[]) => void;
-  doctor: Doctor;
-  setDoctor: (doctor: Doctor) => void;
   isEmergencyActive: boolean;
   setIsEmergencyActive: (active: boolean) => void;
   emergencyStartTime: Date | null;
@@ -60,19 +52,13 @@ const defaultUser: UserProfile = {
 
 const defaultContacts: EmergencyContact[] = [];
 
-const defaultDoctor: Doctor = {
-  id: '1',
-  name: 'Dr. Emily Chen',
-  specialty: 'Cardiologist',
-  hospital: 'City Hospital',
-};
 
 const AppContext = createContext<AppContextType | undefined>(undefined);
 
 export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => {
   const [user, setUser] = useState<UserProfile>(defaultUser);
   const [contacts, setContacts] = useState<EmergencyContact[]>(defaultContacts);
-  const [doctor, setDoctor] = useState<Doctor>(defaultDoctor);
+  
   const [isEmergencyActive, setIsEmergencyActive] = useState(false);
   const [emergencyStartTime, setEmergencyStartTime] = useState<Date | null>(null);
   const [language, setLanguage] = useState<'en' | 'ar'>('en');
@@ -133,8 +119,6 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
     setUser,
     contacts,
     setContacts,
-    doctor,
-    setDoctor,
     isEmergencyActive,
     setIsEmergencyActive,
     emergencyStartTime,
@@ -142,7 +126,7 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
     language,
     setLanguage,
     loadUserProfile,
-  }), [user, contacts, doctor, isEmergencyActive, emergencyStartTime, language, loadUserProfile]);
+  }), [user, contacts, isEmergencyActive, emergencyStartTime, language, loadUserProfile]);
 
   return (
     <AppContext.Provider value={value}>
