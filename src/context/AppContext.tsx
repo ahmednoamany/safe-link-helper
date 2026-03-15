@@ -126,7 +126,7 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
     language,
     setLanguage,
     loadUserProfile,
-  }), [user, contacts, doctor, isEmergencyActive, emergencyStartTime, language, loadUserProfile]);
+  }), [user, contacts, isEmergencyActive, emergencyStartTime, language, loadUserProfile]);
 
   return (
     <AppContext.Provider value={value}>
