@@ -125,6 +125,39 @@ export type Database = {
         }
         Relationships: []
       }
+      medical_documents: {
+        Row: {
+          category: string | null
+          created_at: string
+          file_name: string
+          file_size: string | null
+          file_type: string
+          id: string
+          storage_path: string
+          user_id: string
+        }
+        Insert: {
+          category?: string | null
+          created_at?: string
+          file_name: string
+          file_size?: string | null
+          file_type?: string
+          id?: string
+          storage_path: string
+          user_id: string
+        }
+        Update: {
+          category?: string | null
+          created_at?: string
+          file_name?: string
+          file_size?: string | null
+          file_type?: string
+          id?: string
+          storage_path?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
       profiles: {
         Row: {
           accessibility_mode: string | null
