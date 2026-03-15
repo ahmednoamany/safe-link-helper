@@ -23,12 +23,6 @@ export interface EmergencyContact {
   priority: number;
 }
 
-export interface Doctor {
-  id: string;
-  name: string;
-  specialty: string;
-  hospital: string;
-}
 
 interface AppContextType {
   user: UserProfile;
