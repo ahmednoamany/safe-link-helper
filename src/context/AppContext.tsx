@@ -58,7 +58,7 @@ const AppContext = createContext<AppContextType | undefined>(undefined);
 export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => {
   const [user, setUser] = useState<UserProfile>(defaultUser);
   const [contacts, setContacts] = useState<EmergencyContact[]>(defaultContacts);
-  const [doctor, setDoctor] = useState<Doctor>(defaultDoctor);
+  
   const [isEmergencyActive, setIsEmergencyActive] = useState(false);
   const [emergencyStartTime, setEmergencyStartTime] = useState<Date | null>(null);
   const [language, setLanguage] = useState<'en' | 'ar'>('en');
