@@ -4,28 +4,19 @@ type Theme = 'light' | 'dark';
 
 export const useTheme = () => {
   const [theme, setThemeState] = useState<Theme>(() => {
-    // Check localStorage first
-    const stored = localStorage.getItem('theme') as Theme;
-    if (stored) return stored;
-    
-    // Check system preference
-    if (window.matchMedia('(prefers-color-scheme: dark)').matches) {
-      return 'dark';
-    }
-    
-    return 'light';
+    const stored = localStorage.getItem('rescuelink-theme') as Theme;
+    // Only use stored value — never auto-detect system preference
+    return stored === 'dark' ? 'dark' : 'light';
   });
 
   useEffect(() => {
     const root = document.documentElement;
-    
     if (theme === 'dark') {
       root.classList.add('dark');
     } else {
       root.classList.remove('dark');
     }
-    
-    localStorage.setItem('theme', theme);
+    localStorage.setItem('rescuelink-theme', theme);
   }, [theme]);
 
   const setTheme = useCallback((newTheme: Theme) => {
@@ -38,10 +29,5 @@ export const useTheme = () => {
 
   const isDark = theme === 'dark';
 
-  return {
-    theme,
-    setTheme,
-    toggleTheme,
-    isDark,
-  };
+  return { theme, setTheme, toggleTheme, isDark };
 };
