@@ -29,8 +29,6 @@ interface AppContextType {
   setUser: (user: UserProfile) => void;
   contacts: EmergencyContact[];
   setContacts: (contacts: EmergencyContact[]) => void;
-  doctor: Doctor;
-  setDoctor: (doctor: Doctor) => void;
   isEmergencyActive: boolean;
   setIsEmergencyActive: (active: boolean) => void;
   emergencyStartTime: Date | null;
