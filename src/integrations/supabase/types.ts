@@ -166,12 +166,15 @@ export type Database = {
           avatar_url: string | null
           blood_type: string | null
           chronic_conditions: string[] | null
+          city: string | null
           created_at: string
           emergency_notes: string | null
+          facility_license: string | null
           full_name: string | null
           id: string
           language: string | null
           medications: string[] | null
+          national_id: string | null
           phone: string | null
           updated_at: string
           user_id: string | null
@@ -184,12 +187,15 @@ export type Database = {
           avatar_url?: string | null
           blood_type?: string | null
           chronic_conditions?: string[] | null
+          city?: string | null
           created_at?: string
           emergency_notes?: string | null
+          facility_license?: string | null
           full_name?: string | null
           id?: string
           language?: string | null
           medications?: string[] | null
+          national_id?: string | null
           phone?: string | null
           updated_at?: string
           user_id?: string | null
@@ -202,12 +208,15 @@ export type Database = {
           avatar_url?: string | null
           blood_type?: string | null
           chronic_conditions?: string[] | null
+          city?: string | null
           created_at?: string
           emergency_notes?: string | null
+          facility_license?: string | null
           full_name?: string | null
           id?: string
           language?: string | null
           medications?: string[] | null
+          national_id?: string | null
           phone?: string | null
           updated_at?: string
           user_id?: string | null
@@ -272,13 +281,16 @@ export type Database = {
           allergies: string[]
           blood_type: string
           chronic_conditions: string[]
+          city: string
           created_at: string
           description: string
           id: string
           incident_type: string
           latitude: number
           longitude: number
+          national_id: string
           patient_name: string
+          phone: string
           status: string
           user_id: string
         }[]
