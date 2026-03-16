@@ -16,6 +16,13 @@ const STEP_LABELS = ["الحساب", "البيانات الشخصية", "الب�
 
 type UserRole = 'patient' | 'hospital';
 
+const EGYPTIAN_CITIES = [
+  "القاهرة", "الإسكندرية", "الجيزة", "قنا", "المنيا", "أسيوط", "سوهاج",
+  "الأقصر", "أسوان", "البحر الأحمر", "بني سويف", "الفيوم", "المنوفية",
+  "الغربية", "الشرقية", "الدقهلية", "كفر الشيخ", "دمياط", "بورسعيد",
+  "الإسماعيلية", "السويس", "شمال سيناء", "جنوب سيناء", "مطروح", "الوادي الجديد",
+];
+
 const AuthPage = () => {
   const [isLogin, setIsLogin] = useState(true);
   const [signupStep, setSignupStep] = useState(0);
@@ -32,6 +39,11 @@ const AuthPage = () => {
   const [phone, setPhone] = useState("");
   const [age, setAge] = useState("");
   const [bloodType, setBloodType] = useState("");
+  const [nationalId, setNationalId] = useState("");
+  
+  // Hospital fields
+  const [facilityLicense, setFacilityLicense] = useState("");
+  const [hospitalCity, setHospitalCity] = useState("");
   
   // Medical fields
   const [chronicConditions, setChronicConditions] = useState("");
@@ -102,12 +114,26 @@ const AuthPage = () => {
         return false;
       }
       if (userRole === 'patient') {
+        if (nationalId.length !== 14) {
+          toast({ title: "خطأ", description: "الرقم القومي يجب أن يكون 14 رقم", variant: "destructive" });
+          return false;
+        }
         if (!age.trim() || isNaN(Number(age))) {
           toast({ title: "خطأ", description: "العمر مطلوب", variant: "destructive" });
           return false;
         }
         if (!bloodType) {
           toast({ title: "خطأ", description: "فصيلة الدم مطلوبة", variant: "destructive" });
+          return false;
+        }
+      }
+      if (userRole === 'hospital') {
+        if (!facilityLicense.trim()) {
+          toast({ title: "خطأ", description: "رقم ترخيص المنشأة مطلوب", variant: "destructive" });
+          return false;
+        }
+        if (!hospitalCity) {
+          toast({ title: "خطأ", description: "المحافظة مطلوبة", variant: "destructive" });
           return false;
         }
       }
@@ -217,6 +243,12 @@ const AuthPage = () => {
             profileData.allergies = parseCommaList(allergies);
             profileData.medications = parseCommaList(medications);
             profileData.emergency_notes = (emergencyNotes ?? "").trim() || null;
+            profileData.national_id = nationalId;
+          }
+
+          if (userRole === 'hospital') {
+            profileData.facility_license = facilityLicense;
+            profileData.city = hospitalCity;
           }
 
           await supabase.from("profiles").insert([profileData]);
@@ -399,21 +431,48 @@ const AuthPage = () => {
                   setAge={setAge}
                   bloodType={bloodType}
                   setBloodType={setBloodType}
+                  nationalId={nationalId}
+                  setNationalId={setNationalId}
                 />
               )}
 
               {signupStep === 1 && userRole === 'hospital' && (
-                <div className="space-y-4">
-                  <div className="relative">
+                <div className="space-y-4" dir="rtl">
+                  <div>
+                    <label className="block text-sm font-medium text-foreground mb-2">رقم هاتف المستشفى</label>
                     <Input
                       type="tel"
-                      placeholder="رقم هاتف المستشفى"
+                      placeholder="مثال: +20 2 0000 0000"
                       value={phone}
                       onChange={(e) => setPhone(e.target.value)}
-                      className="pr-10 bg-secondary/50 border-border rounded-xl h-12"
+                      className="bg-secondary/50 border-border rounded-xl h-12"
+                      required
+                      dir="ltr"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-sm font-medium text-foreground mb-2">رقم ترخيص المنشأة</label>
+                    <Input
+                      placeholder="مثال: MH-2024-XXXX"
+                      value={facilityLicense}
+                      onChange={(e) => setFacilityLicense(e.target.value)}
+                      className="bg-secondary/50 border-border rounded-xl h-12"
                       required
                     />
-                    <Building2 className="absolute right-3 top-1/2 -translate-y-1/2 w-5 h-5 text-muted-foreground" />
+                  </div>
+                  <div>
+                    <label className="block text-sm font-medium text-foreground mb-2">المحافظة</label>
+                    <select
+                      value={hospitalCity}
+                      onChange={(e) => setHospitalCity(e.target.value)}
+                      className="w-full bg-secondary/50 border border-border rounded-xl h-12 px-3 text-foreground"
+                      required
+                    >
+                      <option value="" disabled>اختر المحافظة</option>
+                      {EGYPTIAN_CITIES.map((c) => (
+                        <option key={c} value={c}>{c}</option>
+                      ))}
+                    </select>
                   </div>
                   <div className="flex items-start gap-2 p-3 bg-primary/5 rounded-xl border border-primary/10">
                     <Shield className="w-5 h-5 text-primary mt-0.5 shrink-0" />

@@ -1,56 +1,19 @@
-import { useState, useEffect, useRef } from 'react';
+import { useState, useEffect, useRef, useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { MapContainer, TileLayer, Marker, Popup, Circle, useMap } from 'react-leaflet';
-import L from 'leaflet';
-import 'leaflet/dist/leaflet.css';
 import {
-  Phone, Ambulance, Users, Clock, MapPin, Heart, AlertTriangle,
+  Phone, Users, Clock, MapPin, Heart, AlertTriangle,
   CheckCircle, Activity, Droplets, Pill, ShieldAlert, ChevronRight,
-  Radio, BellRing, RefreshCw, Volume2, VolumeX, LogOut
+  Radio, BellRing, RefreshCw, Volume2, VolumeX, LogOut,
+  CreditCard, FileText, ExternalLink, Filter,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { Separator } from '@/components/ui/separator';
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { supabase } from '@/integrations/supabase/client-safe';
 import { useToast } from '@/hooks/use-toast';
-
-// Fix Leaflet icons
-delete (L.Icon.Default.prototype as any)._getIconUrl;
-L.Icon.Default.mergeOptions({
-  iconRetinaUrl: 'https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.7.1/images/marker-icon-2x.png',
-  iconUrl: 'https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.7.1/images/marker-icon.png',
-  shadowUrl: 'https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.7.1/images/marker-shadow.png',
-});
-
-const patientIcon = new L.DivIcon({
-  className: 'custom-marker',
-  html: `<div style="width:36px;height:36px;background:#D9534F;border-radius:50%;border:3px solid white;box-shadow:0 2px 8px rgba(0,0,0,0.3);display:flex;align-items:center;justify-content:center;">
-    <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="2"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>
-  </div>`,
-  iconSize: [36, 36],
-  iconAnchor: [18, 18],
-});
-
-const ambulanceIcon = new L.DivIcon({
-  className: 'custom-marker',
-  html: `<div style="width:36px;height:36px;background:#3B6D8C;border-radius:50%;border:3px solid white;box-shadow:0 2px 8px rgba(0,0,0,0.3);display:flex;align-items:center;justify-content:center;">
-    <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="2"><path d="M10 10H6"/><path d="M14 18V6a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2v11a1 1 0 0 0 1 1h2"/><path d="M19 18h2a1 1 0 0 0 1-1v-3.28a1 1 0 0 0-.684-.948l-1.923-.641a1 1 0 0 1-.578-.502l-1.539-3.076A1 1 0 0 0 16.382 8H14"/><circle cx="8" cy="19" r="2"/><circle cx="19" cy="19" r="2"/></svg>
-  </div>`,
-  iconSize: [36, 36],
-  iconAnchor: [18, 18],
-});
-
-function MapUpdater({ center }: { center: [number, number] }) {
-  const map = useMap();
-  useEffect(() => {
-    if (center[0] !== 0 && center[1] !== 0) {
-      map.setView(center, 14, { animate: true });
-    }
-  }, [center, map]);
-  return null;
-}
 
 interface IncidentRow {
   id: string;
@@ -65,32 +28,72 @@ interface IncidentRow {
   blood_type: string | null;
   allergies: string[] | null;
   chronic_conditions: string[] | null;
+  national_id: string | null;
+  phone: string | null;
+  city: string | null;
 }
 
-const hospitalLocation: [number, number] = [30.0444, 31.2357];
+interface EmergencyContactRow {
+  id: string;
+  name: string;
+  phone: string;
+  relationship: string;
+}
 
-// Siren sound via Web Audio API
-const playSirenSound = () => {
-  try {
-    const ctx = new (window.AudioContext || (window as any).webkitAudioContext)();
-    const osc = ctx.createOscillator();
-    const gain = ctx.createGain();
-    osc.connect(gain);
-    gain.connect(ctx.destination);
-    osc.type = 'sawtooth';
-    gain.gain.setValueAtTime(0.3, ctx.currentTime);
-    // Siren sweep
-    osc.frequency.setValueAtTime(600, ctx.currentTime);
-    osc.frequency.linearRampToValueAtTime(1200, ctx.currentTime + 0.5);
-    osc.frequency.linearRampToValueAtTime(600, ctx.currentTime + 1);
-    osc.frequency.linearRampToValueAtTime(1200, ctx.currentTime + 1.5);
-    gain.gain.linearRampToValueAtTime(0, ctx.currentTime + 2);
-    osc.start(ctx.currentTime);
-    osc.stop(ctx.currentTime + 2);
-  } catch (e) {
-    console.warn('Siren sound failed:', e);
+interface MedicalDocRow {
+  id: string;
+  file_name: string;
+  file_type: string;
+  storage_path: string;
+  created_at: string;
+}
+
+const EGYPTIAN_CITIES = [
+  "الكل", "القاهرة", "الإسكندرية", "الجيزة", "قنا", "المنيا", "أسيوط", "سوهاج",
+  "الأقصر", "أسوان", "البحر الأحمر", "بني سويف", "الفيوم", "المنوفية",
+  "الغربية", "الشرقية", "الدقهلية", "كفر الشيخ", "دمياط", "بورسعيد",
+  "الإسماعيلية", "السويس",
+];
+
+// Continuous siren using Web Audio API
+class SirenController {
+  private ctx: AudioContext | null = null;
+  private osc: OscillatorNode | null = null;
+  private gain: GainNode | null = null;
+  private interval: ReturnType<typeof setInterval> | null = null;
+
+  start() {
+    if (this.ctx) return;
+    try {
+      this.ctx = new (window.AudioContext || (window as any).webkitAudioContext)();
+      this.osc = this.ctx.createOscillator();
+      this.gain = this.ctx.createGain();
+      this.osc.connect(this.gain);
+      this.gain.connect(this.ctx.destination);
+      this.osc.type = 'sawtooth';
+      this.gain.gain.setValueAtTime(0.25, this.ctx.currentTime);
+      this.osc.frequency.setValueAtTime(600, this.ctx.currentTime);
+      this.osc.start();
+      // Sweep frequency continuously
+      this.interval = setInterval(() => {
+        if (!this.ctx || !this.osc) return;
+        const t = this.ctx.currentTime;
+        this.osc.frequency.setValueAtTime(600, t);
+        this.osc.frequency.linearRampToValueAtTime(1200, t + 0.5);
+        this.osc.frequency.linearRampToValueAtTime(600, t + 1);
+      }, 1000);
+    } catch (e) {
+      console.warn('Siren failed:', e);
+    }
   }
-};
+
+  stop() {
+    if (this.interval) { clearInterval(this.interval); this.interval = null; }
+    if (this.osc) { try { this.osc.stop(); } catch {} this.osc = null; }
+    if (this.gain) { this.gain.disconnect(); this.gain = null; }
+    if (this.ctx) { this.ctx.close(); this.ctx = null; }
+  }
+}
 
 const HospitalDashboardPage = () => {
   const { toast } = useToast();
@@ -98,11 +101,19 @@ const HospitalDashboardPage = () => {
   const [selectedCall, setSelectedCall] = useState<IncidentRow | null>(null);
   const [incidents, setIncidents] = useState<IncidentRow[]>([]);
   const [loading, setLoading] = useState(true);
-  const [mapCenter, setMapCenter] = useState<[number, number]>(hospitalLocation);
   const [sirenEnabled, setSirenEnabled] = useState(true);
+  const [cityFilter, setCityFilter] = useState("الكل");
+  const [showFilterDialog, setShowFilterDialog] = useState(false);
+  const [patientContacts, setPatientContacts] = useState<EmergencyContactRow[]>([]);
+  const [patientDocs, setPatientDocs] = useState<MedicalDocRow[]>([]);
+  const [showDocsDialog, setShowDocsDialog] = useState(false);
   const prevActiveCountRef = useRef(0);
+  const sirenRef = useRef(new SirenController());
 
-  const fetchIncidents = async () => {
+  // Acknowledged incidents to stop siren for
+  const [acknowledgedIds, setAcknowledgedIds] = useState<Set<string>>(new Set());
+
+  const fetchIncidents = useCallback(async () => {
     setLoading(true);
     const { data, error } = await supabase.rpc('get_active_incidents_with_profiles');
     if (error) {
@@ -111,9 +122,10 @@ const HospitalDashboardPage = () => {
     } else {
       const newIncidents = (data as IncidentRow[]) ?? [];
       const newActive = newIncidents.filter(i => i.status === 'active').length;
-      // Play siren if new active incidents arrived
-      if (sirenEnabled && newActive > prevActiveCountRef.current && prevActiveCountRef.current >= 0) {
-        playSirenSound();
+      // Check for unacknowledged active incidents
+      const unacknowledged = newIncidents.filter(i => i.status === 'active' && !acknowledgedIds.has(i.id));
+      if (sirenEnabled && unacknowledged.length > 0 && newActive > prevActiveCountRef.current) {
+        sirenRef.current.start();
       }
       prevActiveCountRef.current = newActive;
       setIncidents(newIncidents);
@@ -124,7 +136,7 @@ const HospitalDashboardPage = () => {
       }
     }
     setLoading(false);
-  };
+  }, [acknowledgedIds, sirenEnabled, selectedCall, toast]);
 
   useEffect(() => { fetchIncidents(); }, []);
 
@@ -142,7 +154,25 @@ const HospitalDashboardPage = () => {
       .subscribe();
 
     return () => { supabase.removeChannel(channel); };
-  }, [sirenEnabled]);
+  }, [sirenEnabled, fetchIncidents]);
+
+  // Cleanup siren on unmount
+  useEffect(() => {
+    return () => sirenRef.current.stop();
+  }, []);
+
+  // Fetch patient's emergency contacts when a call is selected
+  useEffect(() => {
+    if (!selectedCall) { setPatientContacts([]); return; }
+    const fetchContacts = async () => {
+      const { data } = await supabase
+        .from('emergency_contacts')
+        .select('id, name, phone, relationship')
+        .eq('user_id', selectedCall.user_id);
+      setPatientContacts((data as EmergencyContactRow[]) ?? []);
+    };
+    fetchContacts();
+  }, [selectedCall?.user_id]);
 
   const getElapsed = (createdAt: string) => {
     const seconds = Math.floor((Date.now() - new Date(createdAt).getTime()) / 1000);
@@ -159,12 +189,17 @@ const HospitalDashboardPage = () => {
 
   const handleSelectCall = (call: IncidentRow) => {
     setSelectedCall(call);
-    if (call.latitude && call.longitude) {
-      setMapCenter([call.latitude, call.longitude]);
-    }
+  };
+
+  const handleAcknowledge = (call: IncidentRow) => {
+    sirenRef.current.stop();
+    setAcknowledgedIds(prev => new Set(prev).add(call.id));
+    toast({ title: '✅ تم الاعتراف', description: `تم الاعتراف بحالة ${call.patient_name}` });
   };
 
   const handleAcceptCase = async (call: IncidentRow) => {
+    sirenRef.current.stop();
+    setAcknowledgedIds(prev => new Set(prev).add(call.id));
     const { error } = await supabase.rpc('accept_emergency_case', { incident_id: call.id });
     if (error) {
       toast({ title: 'خطأ', description: error.message, variant: 'destructive' });
@@ -174,33 +209,36 @@ const HospitalDashboardPage = () => {
     }
   };
 
-  const handleDispatch = (call: IncidentRow) => {
-    toast({ title: '🚑 تم إرسال الإسعاف', description: `إسعاف في الطريق إلى ${call.patient_name}` });
+  const handleTrackLocation = (call: IncidentRow) => {
+    if (call.latitude && call.longitude) {
+      window.open(`https://www.google.com/maps?q=${call.latitude},${call.longitude}`, '_blank');
+    } else {
+      toast({ title: 'تنبيه', description: 'الموقع غير متوفر لهذا المريض', variant: 'destructive' });
+    }
   };
 
-  const handleCallPatient = (call: IncidentRow) => {
-    toast({ title: '📞 جاري الاتصال', description: `يتم الاتصال بـ ${call.patient_name}` });
-  };
-
-  const handleContactFamily = (call: IncidentRow) => {
-    toast({ title: '📞 جاري التواصل', description: `يتم الاتصال بعائلة ${call.patient_name}` });
+  const handleViewDocs = async (call: IncidentRow) => {
+    const { data } = await supabase
+      .from('medical_documents')
+      .select('id, file_name, file_type, storage_path, created_at')
+      .eq('user_id', call.user_id);
+    setPatientDocs((data as MedicalDocRow[]) ?? []);
+    setShowDocsDialog(true);
   };
 
   const handleLogout = async () => {
+    sirenRef.current.stop();
     await supabase.auth.signOut();
     navigate('/auth');
   };
 
-  const activeCount = incidents.filter(c => c.status === 'active').length;
+  // Filter incidents by city
+  const filteredIncidents = cityFilter === 'الكل'
+    ? incidents
+    : incidents.filter(i => i.city === cityFilter);
 
-  const getDistance = (lat: number | null, lng: number | null) => {
-    if (!lat || !lng) return '—';
-    const R = 6371;
-    const dLat = ((lat - hospitalLocation[0]) * Math.PI) / 180;
-    const dLon = ((lng - hospitalLocation[1]) * Math.PI) / 180;
-    const a = Math.sin(dLat / 2) ** 2 + Math.cos(hospitalLocation[0] * Math.PI / 180) * Math.cos(lat * Math.PI / 180) * Math.sin(dLon / 2) ** 2;
-    return (R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a))).toFixed(1);
-  };
+  const activeCount = filteredIncidents.filter(c => c.status === 'active').length;
+  const respondedCount = filteredIncidents.filter(c => c.status === 'responded').length;
 
   return (
     <div className="h-screen flex flex-col bg-background overflow-hidden">
@@ -208,137 +246,161 @@ const HospitalDashboardPage = () => {
       <header className="h-14 bg-primary text-primary-foreground flex items-center justify-between px-4 shrink-0 shadow-md z-20">
         <div className="flex items-center gap-3">
           <ShieldAlert className="w-6 h-6" />
-          <h1 className="text-lg font-bold tracking-tight hidden sm:block">RescueLink — Hospital Dashboard</h1>
-          <h1 className="text-lg font-bold tracking-tight sm:hidden">Dashboard</h1>
+          <h1 className="text-base font-bold tracking-tight">RescueLink — مركز القيادة</h1>
         </div>
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-1.5">
           <Button
-            variant="ghost"
-            size="icon"
-            className="text-primary-foreground"
-            onClick={() => setSirenEnabled(!sirenEnabled)}
-            title={sirenEnabled ? 'Mute siren' : 'Enable siren'}
+            variant="ghost" size="icon"
+            className="text-primary-foreground h-8 w-8"
+            onClick={() => setShowFilterDialog(true)}
+            title="فلتر المنطقة"
+          >
+            <Filter className="w-4 h-4" />
+          </Button>
+          <Button
+            variant="ghost" size="icon"
+            className="text-primary-foreground h-8 w-8"
+            onClick={() => {
+              setSirenEnabled(!sirenEnabled);
+              if (sirenEnabled) sirenRef.current.stop();
+            }}
+            title={sirenEnabled ? 'كتم الصافرة' : 'تفعيل الصافرة'}
           >
             {sirenEnabled ? <Volume2 className="w-4 h-4" /> : <VolumeX className="w-4 h-4" />}
           </Button>
-          <Button variant="ghost" size="icon" className="text-primary-foreground" onClick={fetchIncidents}>
+          <Button variant="ghost" size="icon" className="text-primary-foreground h-8 w-8" onClick={fetchIncidents}>
             <RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin' : ''}`} />
           </Button>
-          <Badge variant="outline" className="border-primary-foreground/30 text-primary-foreground gap-1.5">
+          <Badge variant="outline" className="border-primary-foreground/30 text-primary-foreground gap-1 text-xs px-2 py-0.5">
             <Radio className="w-3 h-3 animate-pulse" /> Live
           </Badge>
-          <Badge className="bg-destructive text-destructive-foreground gap-1">
-            <BellRing className="w-3 h-3" /> {activeCount} Active
+          <Badge className="bg-destructive text-destructive-foreground gap-1 text-xs px-2 py-0.5">
+            {activeCount} نشط
           </Badge>
-          <Button variant="ghost" size="icon" className="text-primary-foreground" onClick={handleLogout}>
+          <Button variant="ghost" size="icon" className="text-primary-foreground h-8 w-8" onClick={handleLogout}>
             <LogOut className="w-4 h-4" />
           </Button>
         </div>
       </header>
 
+      {/* Stats Bar */}
+      <div className="h-10 bg-muted/50 border-b flex items-center justify-around px-4 shrink-0">
+        <div className="flex items-center gap-1.5 text-xs">
+          <span className="w-2 h-2 rounded-full bg-destructive animate-pulse" />
+          <span className="font-semibold text-destructive">{activeCount}</span>
+          <span className="text-muted-foreground">حالة نشطة</span>
+        </div>
+        <div className="flex items-center gap-1.5 text-xs">
+          <span className="w-2 h-2 rounded-full bg-warning" />
+          <span className="font-semibold text-warning">{respondedCount}</span>
+          <span className="text-muted-foreground">تمت الاستجابة</span>
+        </div>
+        <div className="flex items-center gap-1.5 text-xs">
+          <span className="w-2 h-2 rounded-full bg-success" />
+          <span className="font-semibold text-foreground">{filteredIncidents.length}</span>
+          <span className="text-muted-foreground">إجمالي</span>
+        </div>
+        {cityFilter !== 'الكل' && (
+          <Badge variant="secondary" className="text-xs gap-1 px-2">
+            <MapPin className="w-3 h-3" /> {cityFilter}
+          </Badge>
+        )}
+      </div>
+
       <div className="flex flex-1 overflow-hidden">
-        {/* Sidebar - Mobile: full width, Desktop: fixed width */}
+        {/* Sidebar — Incident Feed */}
         <aside className="w-full sm:w-80 lg:w-96 border-r bg-card flex flex-col shrink-0 overflow-hidden">
           <div className="px-4 py-3 border-b bg-muted/50">
             <h2 className="text-sm font-semibold text-foreground flex items-center gap-2">
-              <Activity className="w-4 h-4 text-destructive" /> Live Emergency Feed
+              <Activity className="w-4 h-4 text-destructive" /> بلاغات الطوارئ الواردة
             </h2>
           </div>
           <ScrollArea className="flex-1">
             <div className="p-2 space-y-1.5">
-              {incidents.length === 0 && !loading && (
+              {filteredIncidents.length === 0 && !loading && (
                 <p className="text-center text-sm text-muted-foreground py-8">لا توجد حالات طوارئ حالياً</p>
               )}
-              {incidents.map((call) => (
+              {filteredIncidents.map((call) => (
                 <button
                   key={call.id}
                   onClick={() => handleSelectCall(call)}
                   className={`w-full text-right rounded-xl p-3 transition-all border ${
                     selectedCall?.id === call.id
                       ? 'bg-primary/10 border-primary shadow-sm'
+                      : call.status === 'active'
+                      ? 'bg-destructive/5 border-destructive/20 hover:bg-destructive/10 animate-pulse'
                       : 'bg-card border-transparent hover:bg-muted/50'
                   }`}
                 >
                   <div className="flex items-start justify-between mb-1.5">
                     <Badge variant={call.status === 'active' ? 'destructive' : 'secondary'} className="text-[10px] px-1.5 py-0">
-                      {call.status === 'active' ? 'نشط' : call.status === 'responded' ? 'تمت الاستجابة' : 'مُنتهي'}
+                      {call.status === 'active' ? '🔴 نشط' : call.status === 'responded' ? '🟡 استجابة' : '✅ مُنتهي'}
                     </Badge>
                     <span className="font-semibold text-sm text-foreground">{call.patient_name}</span>
                   </div>
                   <div className="flex items-center justify-between text-xs text-muted-foreground">
                     <div className="flex items-center gap-3">
                       <span className="flex items-center gap-1">
-                        <MapPin className="w-3 h-3" /> {getDistance(call.latitude, call.longitude)} كم
-                      </span>
-                      <span className="flex items-center gap-1">
                         <Clock className="w-3 h-3" /> {getElapsed(call.created_at)}
                       </span>
+                      {call.city && (
+                        <span className="flex items-center gap-1">
+                          <MapPin className="w-3 h-3" /> {call.city}
+                        </span>
+                      )}
                     </div>
                     <span className="text-destructive font-medium">{call.incident_type ?? 'طوارئ'}</span>
                   </div>
+                  {call.national_id && (
+                    <p className="text-[10px] text-muted-foreground mt-1 flex items-center gap-1 justify-end">
+                      <CreditCard className="w-3 h-3" /> {call.national_id}
+                    </p>
+                  )}
                 </button>
               ))}
             </div>
           </ScrollArea>
         </aside>
 
-        {/* Map - hidden on mobile when no selection */}
-        <main className="hidden sm:flex flex-1 relative">
-          <MapContainer center={mapCenter} zoom={13} style={{ height: '100%', width: '100%' }} zoomControl={false}>
-            <TileLayer attribution='&copy; OpenStreetMap' url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png" />
-            <MapUpdater center={mapCenter} />
-            <Marker position={hospitalLocation} icon={ambulanceIcon}>
-              <Popup><div className="text-center p-1 font-semibold">🏥 المستشفى</div></Popup>
-            </Marker>
-            {incidents.filter(c => c.latitude && c.longitude).map((call) => (
-              <Marker
-                key={call.id}
-                position={[call.latitude!, call.longitude!]}
-                icon={patientIcon}
-                eventHandlers={{ click: () => handleSelectCall(call) }}
-              >
-                <Popup>
-                  <div className="text-center p-1">
-                    <p className="font-semibold">{call.patient_name}</p>
-                    <p className="text-xs text-muted-foreground">{call.incident_type ?? 'طوارئ'}</p>
-                  </div>
-                </Popup>
-              </Marker>
-            ))}
-            {selectedCall && selectedCall.latitude && selectedCall.longitude && (
-              <Circle
-                center={[selectedCall.latitude, selectedCall.longitude]}
-                radius={300}
-                pathOptions={{ color: 'hsl(0, 72%, 51%)', fillColor: 'hsl(0, 72%, 51%)', fillOpacity: 0.08, weight: 2, dashArray: '6, 8' }}
-              />
-            )}
-          </MapContainer>
-          <div className="absolute top-4 left-4 z-[1000] flex gap-2">
-            <Badge className="bg-card text-foreground shadow-lg border gap-1.5 px-3 py-1.5">
-              <AlertTriangle className="w-3.5 h-3.5 text-destructive" /> {activeCount} حالة نشطة
-            </Badge>
-          </div>
-        </main>
-
-        {/* Right Panel */}
-        <aside className="hidden sm:flex w-80 lg:w-96 border-l bg-card flex-col shrink-0 overflow-hidden">
+        {/* Right Panel — Patient Details */}
+        <main className="flex-1 flex flex-col overflow-hidden bg-muted/20">
           {selectedCall ? (
             <>
-              <div className="px-4 py-3 border-b bg-destructive/5">
+              {/* Patient Header */}
+              <div className="px-4 py-3 border-b bg-destructive/5 shrink-0">
                 <div className="flex items-center justify-between">
                   <Badge variant="destructive" className="gap-1">
                     <Clock className="w-3 h-3" /> {getElapsed(selectedCall.created_at)}
                   </Badge>
-                  <h2 className="font-bold text-foreground text-right">{selectedCall.patient_name}</h2>
+                  <h2 className="font-bold text-foreground text-right text-lg">{selectedCall.patient_name}</h2>
                 </div>
-                <p className="text-xs text-muted-foreground text-right mt-1">{selectedCall.description ?? 'لا يوجد وصف'}</p>
+                <p className="text-xs text-muted-foreground text-right mt-1">{selectedCall.description ?? 'بلاغ طوارئ SOS'}</p>
               </div>
+
               <ScrollArea className="flex-1">
                 <div className="p-4 space-y-4">
+                  {/* National ID Card */}
+                  {selectedCall.national_id && (
+                    <Card className="border-warning/30 bg-warning/5">
+                      <CardContent className="pt-4">
+                        <div className="flex items-center justify-between">
+                          <Badge className="bg-warning text-warning-foreground font-mono text-sm px-3">
+                            {selectedCall.national_id}
+                          </Badge>
+                          <div className="flex items-center gap-2 font-medium text-sm">
+                            <span>الرقم القومي</span>
+                            <CreditCard className="w-4 h-4 text-warning" />
+                          </div>
+                        </div>
+                      </CardContent>
+                    </Card>
+                  )}
+
+                  {/* Medical ID */}
                   <Card className="border-primary/20">
                     <CardHeader className="pb-2">
                       <CardTitle className="text-sm flex items-center gap-2 text-primary">
-                        <Heart className="w-4 h-4" /> Medical ID
+                        <Heart className="w-4 h-4" /> الهوية الطبية
                       </CardTitle>
                     </CardHeader>
                     <CardContent className="space-y-3">
@@ -351,6 +413,17 @@ const HospitalDashboardPage = () => {
                           <Droplets className="w-4 h-4 text-destructive" />
                         </div>
                       </div>
+                      {selectedCall.phone && (
+                        <div className="flex items-center justify-between p-2.5 bg-primary/5 rounded-lg">
+                          <a href={`tel:${selectedCall.phone}`} className="text-sm font-mono text-primary hover:underline">
+                            {selectedCall.phone}
+                          </a>
+                          <div className="flex items-center gap-2 text-sm font-medium">
+                            <span>هاتف المريض</span>
+                            <Phone className="w-4 h-4 text-primary" />
+                          </div>
+                        </div>
+                      )}
                       <div className="p-2.5 bg-orange-500/5 rounded-lg">
                         <div className="flex items-center gap-2 text-sm font-medium mb-2 justify-end">
                           <span>الحساسية</span>
@@ -377,46 +450,85 @@ const HospitalDashboardPage = () => {
                               <Badge key={i} variant="outline" className="text-xs border-primary/30 text-primary">{c}</Badge>
                             ))
                           ) : (
-                            <span className="text-xs text-muted-foreground">لا توجد أمراض مزمنة مسجلة</span>
+                            <span className="text-xs text-muted-foreground">لا توجد أمراض مزمنة</span>
                           )}
                         </div>
                       </div>
                     </CardContent>
                   </Card>
+
+                  {/* Family Contacts */}
                   <Card>
-                    <CardContent className="pt-4">
-                      <div className="flex items-center justify-between text-sm">
-                        <span className="text-muted-foreground">{getDistance(selectedCall.latitude, selectedCall.longitude)} كم</span>
-                        <div className="flex items-center gap-2 font-medium">
-                          <span>المسافة</span>
-                          <MapPin className="w-4 h-4 text-primary" />
+                    <CardHeader className="pb-2">
+                      <CardTitle className="text-sm flex items-center gap-2">
+                        <Users className="w-4 h-4 text-primary" /> جهات اتصال العائلة
+                      </CardTitle>
+                    </CardHeader>
+                    <CardContent>
+                      {patientContacts.length > 0 ? (
+                        <div className="space-y-2">
+                          {patientContacts.map(c => (
+                            <div key={c.id} className="flex items-center justify-between p-2 bg-muted/50 rounded-lg">
+                              <a href={`tel:${c.phone}`} className="text-xs text-primary hover:underline font-mono">{c.phone}</a>
+                              <div className="text-right">
+                                <p className="text-sm font-medium">{c.name}</p>
+                                <p className="text-[10px] text-muted-foreground">{c.relationship}</p>
+                              </div>
+                            </div>
+                          ))}
                         </div>
-                      </div>
-                      <Separator className="my-2" />
-                      <div className="flex items-center justify-between text-sm">
-                        <span className="text-muted-foreground">{selectedCall.incident_type ?? 'طوارئ'}</span>
-                        <div className="flex items-center gap-2 font-medium">
-                          <span>نوع الحادث</span>
-                          <Activity className="w-4 h-4 text-destructive" />
-                        </div>
-                      </div>
+                      ) : (
+                        <p className="text-xs text-muted-foreground text-center py-3">لا توجد جهات اتصال مسجلة</p>
+                      )}
                     </CardContent>
                   </Card>
                 </div>
               </ScrollArea>
-              <div className="p-4 border-t space-y-2 bg-muted/30">
-                <Button className="w-full gap-2 h-11" onClick={() => handleAcceptCase(selectedCall)} disabled={selectedCall.status !== 'active'}>
+
+              {/* Action Buttons */}
+              <div className="p-4 border-t space-y-2 bg-card shrink-0">
+                {selectedCall.status === 'active' && !acknowledgedIds.has(selectedCall.id) && (
+                  <Button
+                    className="w-full gap-2 h-11 bg-warning text-warning-foreground hover:bg-warning/90"
+                    onClick={() => handleAcknowledge(selectedCall)}
+                  >
+                    <BellRing className="w-4 h-4" /> اعتراف — إيقاف الصافرة
+                  </Button>
+                )}
+                <Button
+                  className="w-full gap-2 h-11"
+                  onClick={() => handleAcceptCase(selectedCall)}
+                  disabled={selectedCall.status !== 'active'}
+                >
                   <CheckCircle className="w-4 h-4" /> قبول الحالة
                 </Button>
                 <div className="grid grid-cols-3 gap-2">
-                  <Button variant="outline" className="gap-1 h-10 text-xs border-primary/30 text-primary hover:bg-primary/10" onClick={() => handleDispatch(selectedCall)}>
-                    <Ambulance className="w-4 h-4" /> إسعاف
+                  <Button
+                    variant="outline"
+                    className="gap-1 h-10 text-xs"
+                    onClick={() => handleTrackLocation(selectedCall)}
+                  >
+                    <MapPin className="w-4 h-4" /> تتبع الموقع
                   </Button>
-                  <Button variant="outline" className="gap-1 h-10 text-xs border-emerald-500/30 text-emerald-600 hover:bg-emerald-50" onClick={() => handleCallPatient(selectedCall)}>
+                  <Button
+                    variant="outline"
+                    className="gap-1 h-10 text-xs"
+                    onClick={() => handleViewDocs(selectedCall)}
+                  >
+                    <FileText className="w-4 h-4" /> السجل الطبي
+                  </Button>
+                  <Button
+                    variant="outline"
+                    className="gap-1 h-10 text-xs"
+                    onClick={() => {
+                      if (selectedCall.phone) {
+                        window.open(`tel:${selectedCall.phone}`, '_self');
+                      } else {
+                        toast({ title: 'تنبيه', description: 'رقم الهاتف غير متوفر' });
+                      }
+                    }}
+                  >
                     <Phone className="w-4 h-4" /> اتصال
-                  </Button>
-                  <Button variant="outline" className="gap-1 h-10 text-xs border-destructive/30 text-destructive hover:bg-destructive/10" onClick={() => handleContactFamily(selectedCall)}>
-                    <Users className="w-4 h-4" /> العائلة
                   </Button>
                 </div>
               </div>
@@ -427,12 +539,79 @@ const HospitalDashboardPage = () => {
                 <div className="w-16 h-16 rounded-full bg-muted flex items-center justify-center mx-auto">
                   <ChevronRight className="w-8 h-8 text-muted-foreground" />
                 </div>
-                <p className="text-sm text-muted-foreground">اختر حالة طوارئ من القائمة لعرض التفاصيل</p>
+                <p className="text-sm font-medium text-foreground">مركز قيادة الطوارئ</p>
+                <p className="text-xs text-muted-foreground">اختر حالة طوارئ من القائمة لعرض التفاصيل الكاملة</p>
               </div>
             </div>
           )}
-        </aside>
+        </main>
       </div>
+
+      {/* City Filter Dialog */}
+      <Dialog open={showFilterDialog} onOpenChange={setShowFilterDialog}>
+        <DialogContent className="max-w-xs rounded-2xl" dir="rtl">
+          <DialogHeader>
+            <DialogTitle className="text-base flex items-center gap-2">
+              <Filter className="w-4 h-4" /> فلتر المنطقة الجغرافية
+            </DialogTitle>
+          </DialogHeader>
+          <div className="grid grid-cols-2 gap-2 py-2 max-h-64 overflow-y-auto">
+            {EGYPTIAN_CITIES.map(city => (
+              <button
+                key={city}
+                onClick={() => { setCityFilter(city); setShowFilterDialog(false); }}
+                className={`p-2.5 rounded-xl text-sm font-medium transition-all border ${
+                  cityFilter === city
+                    ? 'bg-primary text-primary-foreground border-primary'
+                    : 'bg-secondary text-foreground border-border hover:bg-secondary/80'
+                }`}
+              >
+                {city}
+              </button>
+            ))}
+          </div>
+        </DialogContent>
+      </Dialog>
+
+      {/* Medical Documents Dialog */}
+      <Dialog open={showDocsDialog} onOpenChange={setShowDocsDialog}>
+        <DialogContent className="max-w-sm rounded-2xl" dir="rtl">
+          <DialogHeader>
+            <DialogTitle className="text-base flex items-center gap-2">
+              <FileText className="w-4 h-4" /> السجل الطبي للمريض
+            </DialogTitle>
+          </DialogHeader>
+          <ScrollArea className="max-h-64">
+            {patientDocs.length > 0 ? (
+              <div className="space-y-2 py-2">
+                {patientDocs.map(doc => (
+                  <div key={doc.id} className="flex items-center justify-between p-3 bg-muted/50 rounded-xl border">
+                    <Button
+                      variant="ghost"
+                      size="icon"
+                      className="h-8 w-8"
+                      onClick={async () => {
+                        const { data } = await supabase.storage
+                          .from('medical-documents')
+                          .createSignedUrl(doc.storage_path, 3600);
+                        if (data?.signedUrl) window.open(data.signedUrl, '_blank');
+                      }}
+                    >
+                      <ExternalLink className="w-4 h-4" />
+                    </Button>
+                    <div className="text-right flex-1 mr-2">
+                      <p className="text-sm font-medium truncate">{doc.file_name}</p>
+                      <p className="text-[10px] text-muted-foreground">{new Date(doc.created_at).toLocaleDateString('ar-EG')}</p>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            ) : (
+              <p className="text-sm text-muted-foreground text-center py-6">لا توجد مستندات طبية مرفوعة</p>
+            )}
+          </ScrollArea>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 };
