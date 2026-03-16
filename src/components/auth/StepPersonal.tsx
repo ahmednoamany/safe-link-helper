@@ -1,4 +1,5 @@
 import { Input } from "@/components/ui/input";
+import { CreditCard } from "lucide-react";
 
 type Props = {
   phone: string;
@@ -7,6 +8,8 @@ type Props = {
   setAge: (v: string) => void;
   bloodType: string;
   setBloodType: (v: string) => void;
+  nationalId: string;
+  setNationalId: (v: string) => void;
 };
 
 const bloodTypes = ["A+", "A-", "B+", "B-", "AB+", "AB-", "O+", "O-"];
@@ -14,6 +17,30 @@ const bloodTypes = ["A+", "A-", "B+", "B-", "AB+", "AB-", "O+", "O-"];
 export default function StepPersonal(props: Props) {
   return (
     <div className="space-y-4" dir="rtl">
+      {/* National ID */}
+      <div>
+        <label className="block text-sm font-medium text-foreground mb-2">الرقم القومي (14 رقم)</label>
+        <div className="relative">
+          <Input
+            inputMode="numeric"
+            placeholder="مثال: 29901011234567"
+            value={props.nationalId}
+            onChange={(e) => {
+              const val = e.target.value.replace(/\D/g, '').slice(0, 14);
+              props.setNationalId(val);
+            }}
+            className="pr-10 bg-secondary/50 border-border rounded-xl h-12"
+            required
+            dir="ltr"
+            maxLength={14}
+          />
+          <CreditCard className="absolute right-3 top-1/2 -translate-y-1/2 w-5 h-5 text-muted-foreground" />
+        </div>
+        {props.nationalId && props.nationalId.length !== 14 && (
+          <p className="text-xs text-destructive mt-1">الرقم القومي يجب أن يكون 14 رقم</p>
+        )}
+      </div>
+
       <div>
         <label className="block text-sm font-medium text-foreground mb-2">رقم الهاتف</label>
         <Input
