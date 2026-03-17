@@ -295,6 +295,15 @@ export type Database = {
           user_id: string
         }[]
       }
+      get_patient_contacts: {
+        Args: { patient_user_id: string }
+        Returns: {
+          id: string
+          name: string
+          phone: string
+          relationship: string
+        }[]
+      }
       resolve_emergency_case: {
         Args: { incident_id: string }
         Returns: undefined
