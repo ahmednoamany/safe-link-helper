@@ -19,6 +19,7 @@ import { useTheme } from '@/hooks/useTheme';
 import { useToast } from '@/hooks/use-toast';
 import { useTranslation } from '@/lib/translations';
 import { useIncidentRecording } from '@/hooks/useIncidentRecording';
+import { useRescueNetwork } from '@/hooks/useRescueNetwork';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
@@ -72,12 +73,24 @@ const HomePage = () => {
   const { sendEmergencyNotification, permission, requestPermission } = useNotifications();
   const { location, loading: locationLoading, error: locationError, refresh: refreshLocation, requestPermission: requestLocationPermission } = useGeolocation(true);
   const { startRecording, stopRecording } = useIncidentRecording();
+  const { createIncident } = useRescueNetwork();
 
   /* ─── Emergency trigger ─── */
   const triggerEmergency = useCallback(async () => {
     setIsEmergencyActive(true);
     setEmergencyStartTime(new Date());
     sendEmergencyNotification();
+
+    // ★ INSERT incident into DB so hospital dashboard receives it
+    console.log('[SOS] Inserting emergency incident into database...');
+    const incident = await createIncident({
+      latitude: location?.lat,
+      longitude: location?.lng,
+      incident_type: 'sos',
+      description: `SOS from ${user.fullName}`,
+    });
+    console.log('[SOS] Incident created:', incident);
+
     try {
       await startRecording('audio');
       setTimeout(async () => { await stopRecording(); }, 30000);
@@ -92,7 +105,7 @@ const HomePage = () => {
       );
     }
     navigate('/emergency');
-  }, [appContacts, user.fullName, location, sendEmergencySMS, sendEmergencyNotification, setIsEmergencyActive, setEmergencyStartTime, navigate, startRecording, stopRecording]);
+  }, [appContacts, user.fullName, location, sendEmergencySMS, sendEmergencyNotification, setIsEmergencyActive, setEmergencyStartTime, navigate, startRecording, stopRecording, createIncident]);
 
   /* ─── Safety callbacks ─── */
   const handleFallDetected = useCallback(() => { setSafetyAlertType('fall'); setSafetyDialogOpen(true); }, []);

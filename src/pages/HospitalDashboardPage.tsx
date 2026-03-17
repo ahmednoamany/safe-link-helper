@@ -114,61 +114,80 @@ const HospitalDashboardPage = () => {
   const [acknowledgedIds, setAcknowledgedIds] = useState<Set<string>>(new Set());
 
   const fetchIncidents = useCallback(async () => {
+    console.log('[Dashboard] Fetching incidents via RPC...');
     setLoading(true);
     const { data, error } = await supabase.rpc('get_active_incidents_with_profiles');
     if (error) {
-      console.error('Error fetching incidents:', error);
+      console.error('[Dashboard] Error fetching incidents:', error);
       toast({ title: 'خطأ', description: 'فشل في تحميل البيانات', variant: 'destructive' });
     } else {
+      console.log('[Dashboard] Fetched incidents:', data?.length ?? 0);
       const newIncidents = (data as IncidentRow[]) ?? [];
       const newActive = newIncidents.filter(i => i.status === 'active').length;
-      // Check for unacknowledged active incidents
       const unacknowledged = newIncidents.filter(i => i.status === 'active' && !acknowledgedIds.has(i.id));
       if (sirenEnabled && unacknowledged.length > 0 && newActive > prevActiveCountRef.current) {
         sirenRef.current.start();
       }
       prevActiveCountRef.current = newActive;
       setIncidents(newIncidents);
-      if (selectedCall) {
-        const updated = newIncidents.find(i => i.id === selectedCall.id);
-        if (updated) setSelectedCall(updated);
-        else setSelectedCall(null);
-      }
     }
     setLoading(false);
-  }, [acknowledgedIds, sirenEnabled, selectedCall, toast]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [acknowledgedIds, sirenEnabled, toast]);
 
-  useEffect(() => { fetchIncidents(); }, []);
-
+  // Keep selectedCall in sync with incidents
   useEffect(() => {
+    if (selectedCall) {
+      const updated = incidents.find(i => i.id === selectedCall.id);
+      if (updated && updated !== selectedCall) setSelectedCall(updated);
+      else if (!updated) setSelectedCall(null);
+    }
+  }, [incidents]);
+
+  // Initial fetch
+  useEffect(() => { fetchIncidents(); }, [fetchIncidents]);
+
+  // Realtime listener — stable, no dependency on fetchIncidents to avoid re-subscribing
+  useEffect(() => {
+    console.log('[Dashboard] Setting up realtime listener...');
     const channel = supabase
       .channel('hospital-dashboard-incidents')
       .on(
         'postgres_changes',
-        { event: '*', schema: 'public', table: 'emergency_incidents' },
-        () => {
+        { event: 'INSERT', schema: 'public', table: 'emergency_incidents' },
+        (payload) => {
+          console.log('[Dashboard] Realtime INSERT received:', payload.new);
+          // Hard re-fetch to get full data with profiles
           fetchIncidents();
-          toast({ title: '🆘 تحديث!', description: 'تم تحديث بيانات الطوارئ' });
+          toast({ title: '🆘 بلاغ جديد!', description: 'تم استقبال بلاغ طوارئ جديد' });
         }
       )
-      .subscribe();
+      .on(
+        'postgres_changes',
+        { event: 'UPDATE', schema: 'public', table: 'emergency_incidents' },
+        (payload) => {
+          console.log('[Dashboard] Realtime UPDATE received:', payload.new);
+          fetchIncidents();
+        }
+      )
+      .subscribe((status) => {
+        console.log('[Dashboard] Realtime channel status:', status);
+      });
 
     return () => { supabase.removeChannel(channel); };
-  }, [sirenEnabled, fetchIncidents]);
+  }, []); // stable — fetchIncidents is called via closure
 
   // Cleanup siren on unmount
   useEffect(() => {
     return () => sirenRef.current.stop();
   }, []);
 
-  // Fetch patient's emergency contacts when a call is selected
+  // Fetch patient's emergency contacts when a call is selected (using security definer function)
   useEffect(() => {
     if (!selectedCall) { setPatientContacts([]); return; }
     const fetchContacts = async () => {
-      const { data } = await supabase
-        .from('emergency_contacts')
-        .select('id, name, phone, relationship')
-        .eq('user_id', selectedCall.user_id);
+      const { data, error } = await supabase.rpc('get_patient_contacts', { patient_user_id: selectedCall.user_id });
+      if (error) console.error('[Dashboard] Error fetching patient contacts:', error);
       setPatientContacts((data as EmergencyContactRow[]) ?? []);
     };
     fetchContacts();
