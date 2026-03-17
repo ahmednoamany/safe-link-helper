@@ -182,14 +182,12 @@ const HospitalDashboardPage = () => {
     return () => sirenRef.current.stop();
   }, []);
 
-  // Fetch patient's emergency contacts when a call is selected
+  // Fetch patient's emergency contacts when a call is selected (using security definer function)
   useEffect(() => {
     if (!selectedCall) { setPatientContacts([]); return; }
     const fetchContacts = async () => {
-      const { data } = await supabase
-        .from('emergency_contacts')
-        .select('id, name, phone, relationship')
-        .eq('user_id', selectedCall.user_id);
+      const { data, error } = await supabase.rpc('get_patient_contacts', { patient_user_id: selectedCall.user_id });
+      if (error) console.error('[Dashboard] Error fetching patient contacts:', error);
       setPatientContacts((data as EmergencyContactRow[]) ?? []);
     };
     fetchContacts();
