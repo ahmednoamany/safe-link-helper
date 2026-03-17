@@ -19,6 +19,7 @@ import { useTheme } from '@/hooks/useTheme';
 import { useToast } from '@/hooks/use-toast';
 import { useTranslation } from '@/lib/translations';
 import { useIncidentRecording } from '@/hooks/useIncidentRecording';
+import { useRescueNetwork } from '@/hooks/useRescueNetwork';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
