@@ -194,10 +194,15 @@ const HospitalDashboardPage = () => {
   }, [selectedCall?.user_id]);
 
   const getElapsed = (createdAt: string) => {
-    const seconds = Math.floor((Date.now() - new Date(createdAt).getTime()) / 1000);
-    const m = Math.floor(seconds / 60);
-    const s = seconds % 60;
-    return `${m}:${s.toString().padStart(2, '0')}`;
+    const created = new Date(createdAt).getTime();
+    if (!Number.isFinite(created)) return '00:00:00';
+    const diff = Math.max(0, Date.now() - created);
+    const total = Math.floor(diff / 1000);
+    const h = Math.floor(total / 3600);
+    const m = Math.floor((total % 3600) / 60);
+    const s = total % 60;
+    const pad = (n: number) => n.toString().padStart(2, '0');
+    return `${pad(h)}:${pad(m)}:${pad(s)}`;
   };
 
   const [, setTick] = useState(0);
