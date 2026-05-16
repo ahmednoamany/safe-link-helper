@@ -95,6 +95,29 @@ class SirenController {
   }
 }
 
+// Self-ticking elapsed timer — only this tiny component re-renders every second
+const ElapsedTimer = memo(({ createdAt, className }: { createdAt: string; className?: string }) => {
+  const computed = () => {
+    const created = new Date(createdAt).getTime();
+    if (!Number.isFinite(created)) return '00:00:00';
+    const total = Math.floor(Math.max(0, Date.now() - created) / 1000);
+    const h = Math.floor(total / 3600);
+    const m = Math.floor((total % 3600) / 60);
+    const s = total % 60;
+    const pad = (n: number) => n.toString().padStart(2, '0');
+    return `${pad(h)}:${pad(m)}:${pad(s)}`;
+  };
+  const [label, setLabel] = useState(computed);
+  useEffect(() => {
+    setLabel(computed());
+    const id = setInterval(() => setLabel(computed()), 1000);
+    return () => clearInterval(id);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [createdAt]);
+  return <span className={className}>{label}</span>;
+});
+ElapsedTimer.displayName = 'ElapsedTimer';
+
 const HospitalDashboardPage = () => {
   const { toast } = useToast();
   const navigate = useNavigate();
