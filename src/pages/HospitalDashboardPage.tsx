@@ -225,23 +225,8 @@ const HospitalDashboardPage = () => {
     fetchContacts();
   }, [selectedCall?.user_id]);
 
-  const getElapsed = (createdAt: string) => {
-    const created = new Date(createdAt).getTime();
-    if (!Number.isFinite(created)) return '00:00:00';
-    const diff = Math.max(0, Date.now() - created);
-    const total = Math.floor(diff / 1000);
-    const h = Math.floor(total / 3600);
-    const m = Math.floor((total % 3600) / 60);
-    const s = total % 60;
-    const pad = (n: number) => n.toString().padStart(2, '0');
-    return `${pad(h)}:${pad(m)}:${pad(s)}`;
-  };
-
-  const [, setTick] = useState(0);
-  useEffect(() => {
-    const interval = setInterval(() => setTick(t => t + 1), 1000);
-    return () => clearInterval(interval);
-  }, []);
+  // Filter incidents by city — memoized
+  // (Moved below; placeholder so timer code is removed)
 
   const handleSelectCall = (call: IncidentRow) => {
     setSelectedCall(call);
