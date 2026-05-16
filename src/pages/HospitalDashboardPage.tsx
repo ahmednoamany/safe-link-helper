@@ -273,13 +273,16 @@ const HospitalDashboardPage = () => {
     navigate('/auth');
   };
 
-  // Filter incidents by city
-  const filteredIncidents = cityFilter === 'الكل'
-    ? incidents
-    : incidents.filter(i => i.city === cityFilter);
+  // Filter incidents by city — memoized
+  const filteredIncidents = useMemo(
+    () => cityFilter === 'الكل' ? incidents : incidents.filter(i => i.city === cityFilter),
+    [incidents, cityFilter]
+  );
 
-  const activeCount = filteredIncidents.filter(c => c.status === 'active').length;
-  const respondedCount = filteredIncidents.filter(c => c.status === 'responded').length;
+  const { activeCount, respondedCount } = useMemo(() => ({
+    activeCount: filteredIncidents.filter(c => c.status === 'active').length,
+    respondedCount: filteredIncidents.filter(c => c.status === 'responded').length,
+  }), [filteredIncidents]);
 
   return (
     <div className="h-screen flex flex-col bg-background overflow-hidden">
