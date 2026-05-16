@@ -189,8 +189,17 @@ const HospitalDashboardPage = () => {
         'postgres_changes',
         { event: 'UPDATE', schema: 'public', table: 'emergency_incidents' },
         (payload) => {
-          console.log('[Dashboard] Realtime UPDATE received:', payload.new);
-          fetchIncidents();
+          // Patch state in place — no re-fetch, no profile join needed for status/responder changes
+          const updated = payload.new as Partial<IncidentRow> & { id: string };
+          setIncidents(prev => prev.map(i => i.id === updated.id ? { ...i, ...updated } : i));
+        }
+      )
+      .on(
+        'postgres_changes',
+        { event: 'DELETE', schema: 'public', table: 'emergency_incidents' },
+        (payload) => {
+          const removed = payload.old as { id: string };
+          setIncidents(prev => prev.filter(i => i.id !== removed.id));
         }
       )
       .subscribe((status) => {
