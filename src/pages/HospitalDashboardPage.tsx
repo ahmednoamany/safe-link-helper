@@ -414,7 +414,7 @@ const HospitalDashboardPage = () => {
               <div className="px-4 py-3 border-b bg-destructive/5 shrink-0">
                 <div className="flex items-center justify-between">
                   <Badge variant="destructive" className="gap-1">
-                    <Clock className="w-3 h-3" /> {getElapsed(selectedCall.created_at)}
+                    <Clock className="w-3 h-3" /> <ElapsedTimer createdAt={selectedCall.created_at} />
                   </Badge>
                   <h2 className="font-bold text-foreground text-right text-lg">{selectedCall.patient_name}</h2>
                 </div>
