@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef, useCallback } from 'react';
+import { useState, useEffect, useRef, useCallback, useMemo, memo } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
   Phone, Users, Clock, MapPin, Heart, AlertTriangle,
@@ -95,6 +95,29 @@ class SirenController {
   }
 }
 
+// Self-ticking elapsed timer — only this tiny component re-renders every second
+const ElapsedTimer = memo(({ createdAt, className }: { createdAt: string; className?: string }) => {
+  const computed = () => {
+    const created = new Date(createdAt).getTime();
+    if (!Number.isFinite(created)) return '00:00:00';
+    const total = Math.floor(Math.max(0, Date.now() - created) / 1000);
+    const h = Math.floor(total / 3600);
+    const m = Math.floor((total % 3600) / 60);
+    const s = total % 60;
+    const pad = (n: number) => n.toString().padStart(2, '0');
+    return `${pad(h)}:${pad(m)}:${pad(s)}`;
+  };
+  const [label, setLabel] = useState(computed);
+  useEffect(() => {
+    setLabel(computed());
+    const id = setInterval(() => setLabel(computed()), 1000);
+    return () => clearInterval(id);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [createdAt]);
+  return <span className={className}>{label}</span>;
+});
+ElapsedTimer.displayName = 'ElapsedTimer';
+
 const HospitalDashboardPage = () => {
   const { toast } = useToast();
   const navigate = useNavigate();
@@ -166,8 +189,17 @@ const HospitalDashboardPage = () => {
         'postgres_changes',
         { event: 'UPDATE', schema: 'public', table: 'emergency_incidents' },
         (payload) => {
-          console.log('[Dashboard] Realtime UPDATE received:', payload.new);
-          fetchIncidents();
+          // Patch state in place — no re-fetch, no profile join needed for status/responder changes
+          const updated = payload.new as Partial<IncidentRow> & { id: string };
+          setIncidents(prev => prev.map(i => i.id === updated.id ? { ...i, ...updated } : i));
+        }
+      )
+      .on(
+        'postgres_changes',
+        { event: 'DELETE', schema: 'public', table: 'emergency_incidents' },
+        (payload) => {
+          const removed = payload.old as { id: string };
+          setIncidents(prev => prev.filter(i => i.id !== removed.id));
         }
       )
       .subscribe((status) => {
@@ -193,23 +225,8 @@ const HospitalDashboardPage = () => {
     fetchContacts();
   }, [selectedCall?.user_id]);
 
-  const getElapsed = (createdAt: string) => {
-    const created = new Date(createdAt).getTime();
-    if (!Number.isFinite(created)) return '00:00:00';
-    const diff = Math.max(0, Date.now() - created);
-    const total = Math.floor(diff / 1000);
-    const h = Math.floor(total / 3600);
-    const m = Math.floor((total % 3600) / 60);
-    const s = total % 60;
-    const pad = (n: number) => n.toString().padStart(2, '0');
-    return `${pad(h)}:${pad(m)}:${pad(s)}`;
-  };
-
-  const [, setTick] = useState(0);
-  useEffect(() => {
-    const interval = setInterval(() => setTick(t => t + 1), 1000);
-    return () => clearInterval(interval);
-  }, []);
+  // Filter incidents by city — memoized
+  // (Moved below; placeholder so timer code is removed)
 
   const handleSelectCall = (call: IncidentRow) => {
     setSelectedCall(call);
@@ -256,13 +273,16 @@ const HospitalDashboardPage = () => {
     navigate('/auth');
   };
 
-  // Filter incidents by city
-  const filteredIncidents = cityFilter === 'الكل'
-    ? incidents
-    : incidents.filter(i => i.city === cityFilter);
+  // Filter incidents by city — memoized
+  const filteredIncidents = useMemo(
+    () => cityFilter === 'الكل' ? incidents : incidents.filter(i => i.city === cityFilter),
+    [incidents, cityFilter]
+  );
 
-  const activeCount = filteredIncidents.filter(c => c.status === 'active').length;
-  const respondedCount = filteredIncidents.filter(c => c.status === 'responded').length;
+  const { activeCount, respondedCount } = useMemo(() => ({
+    activeCount: filteredIncidents.filter(c => c.status === 'active').length,
+    respondedCount: filteredIncidents.filter(c => c.status === 'responded').length,
+  }), [filteredIncidents]);
 
   return (
     <div className="h-screen flex flex-col bg-background overflow-hidden">
@@ -365,7 +385,7 @@ const HospitalDashboardPage = () => {
                   <div className="flex items-center justify-between text-xs text-muted-foreground">
                     <div className="flex items-center gap-3">
                       <span className="flex items-center gap-1">
-                        <Clock className="w-3 h-3" /> {getElapsed(call.created_at)}
+                        <Clock className="w-3 h-3" /> <ElapsedTimer createdAt={call.created_at} />
                       </span>
                       {call.city && (
                         <span className="flex items-center gap-1">
@@ -394,7 +414,7 @@ const HospitalDashboardPage = () => {
               <div className="px-4 py-3 border-b bg-destructive/5 shrink-0">
                 <div className="flex items-center justify-between">
                   <Badge variant="destructive" className="gap-1">
-                    <Clock className="w-3 h-3" /> {getElapsed(selectedCall.created_at)}
+                    <Clock className="w-3 h-3" /> <ElapsedTimer createdAt={selectedCall.created_at} />
                   </Badge>
                   <h2 className="font-bold text-foreground text-right text-lg">{selectedCall.patient_name}</h2>
                 </div>
