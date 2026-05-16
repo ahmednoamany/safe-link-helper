@@ -385,7 +385,7 @@ const HospitalDashboardPage = () => {
                   <div className="flex items-center justify-between text-xs text-muted-foreground">
                     <div className="flex items-center gap-3">
                       <span className="flex items-center gap-1">
-                        <Clock className="w-3 h-3" /> {getElapsed(call.created_at)}
+                        <Clock className="w-3 h-3" /> <ElapsedTimer createdAt={call.created_at} />
                       </span>
                       {call.city && (
                         <span className="flex items-center gap-1">
