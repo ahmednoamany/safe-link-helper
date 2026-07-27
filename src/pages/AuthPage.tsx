@@ -292,13 +292,13 @@ const AuthPage = () => {
   const isLastStep = userRole === 'hospital' ? signupStep >= 1 : signupStep >= 2;
 
   return (
-    <div className="min-h-screen bg-background flex flex-col items-center justify-center px-4 py-8">
+    <main className="min-h-screen bg-background flex flex-col items-center justify-center px-4 py-8">
       {/* Logo */}
       <div className="flex flex-col items-center mb-6">
         <div className="w-14 h-14 bg-primary/10 rounded-2xl flex items-center justify-center mb-3 border-2 border-primary/20">
           <Shield className="w-8 h-8 text-primary" />
         </div>
-        <h1 className="text-xl font-bold text-foreground">RescueLink</h1>
+        <h1 className="text-xl font-bold text-foreground">RescueLink — Emergency Medical Alert</h1>
         <p className="text-muted-foreground text-xs mt-1">
           {isLogin ? "تسجيل الدخول" : "إنشاء حساب جديد"}
         </p>
@@ -594,7 +594,7 @@ const AuthPage = () => {
           </p>
         )}
       </div>
-    </div>
+    </main>
   );
 };
 

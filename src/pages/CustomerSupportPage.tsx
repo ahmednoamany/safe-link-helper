@@ -81,6 +81,7 @@ const CustomerSupportPage = () => {
         <div className="page-header">
           <button
             onClick={() => navigate(-1)}
+            aria-label={isRTL ? 'رجوع' : 'Go back'}
             className="icon-button text-foreground hover:bg-secondary"
           >
             <ChevronLeft className={`w-6 h-6 ${isRTL ? 'rotate-180' : ''}`} />
@@ -177,6 +178,7 @@ const CustomerSupportPage = () => {
       {!isChatOpen && (
         <button
           onClick={() => setIsChatOpen(true)}
+          aria-label={isRTL ? 'فتح المحادثة المباشرة' : 'Open live chat'}
           className="fixed bottom-24 right-4 z-40 w-14 h-14 rounded-full bg-primary text-primary-foreground shadow-lg flex items-center justify-center hover:scale-105 transition-transform animate-pulse"
           style={{ left: isRTL ? '1rem' : 'auto', right: isRTL ? 'auto' : '1rem' }}
         >

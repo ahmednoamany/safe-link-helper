@@ -55,7 +55,7 @@ const SettingsPage = () => {
     <Layout>
       <div className="page-container" dir={isRTL ? 'rtl' : 'ltr'}>
         <div className="page-header">
-          <button onClick={() => navigate(-1)} className="icon-button text-foreground hover:bg-secondary">
+          <button onClick={() => navigate(-1)} aria-label={isRTL ? 'رجوع' : 'Go back'} className="icon-button text-foreground hover:bg-secondary">
             <ChevronLeft className={`w-6 h-6 ${isRTL ? 'rotate-180' : ''}`} />
           </button>
           <h1 className="flex-1 text-center text-lg font-semibold text-foreground">

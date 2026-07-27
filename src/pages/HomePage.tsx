@@ -192,10 +192,11 @@ const HomePage = () => {
         </a>
 
         {/* ─── Header row ─── */}
+        <h1 className="sr-only">{isRTL ? 'لوحة الأمان الخاصة بي' : 'My Safety Dashboard'}</h1>
         <div className="flex items-center justify-between mb-5">
           <div className="min-w-0">
             <p className="text-[10px] text-muted-foreground tracking-[0.2em] uppercase">{isRTL ? 'مرحباً' : 'Welcome back'}</p>
-            <h1 className="text-xl font-bold text-foreground truncate">{user.fullName}</h1>
+            <p className="text-xl font-bold text-foreground truncate">{user.fullName}</p>
           </div>
           <div className="flex items-center gap-2 shrink-0">
             <button
@@ -207,6 +208,7 @@ const HomePage = () => {
             </button>
             <button
               onClick={() => permission !== 'granted' ? requestPermission() : null}
+              aria-label={isRTL ? 'تفعيل إشعارات الطوارئ' : 'Enable emergency notifications'}
               className={`w-9 h-9 rounded-xl flex items-center justify-center transition-colors ${permission === 'granted' ? 'bg-success/10 text-success' : 'bg-secondary text-muted-foreground hover:bg-secondary/80'}`}
             >
               <Bell className="w-4 h-4" />
