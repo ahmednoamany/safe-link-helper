@@ -171,6 +171,7 @@ export type Database = {
           emergency_notes: string | null
           facility_license: string | null
           full_name: string | null
+          hospital_verified: boolean
           id: string
           language: string | null
           medications: string[] | null
@@ -192,6 +193,7 @@ export type Database = {
           emergency_notes?: string | null
           facility_license?: string | null
           full_name?: string | null
+          hospital_verified?: boolean
           id?: string
           language?: string | null
           medications?: string[] | null
@@ -213,6 +215,7 @@ export type Database = {
           emergency_notes?: string | null
           facility_license?: string | null
           full_name?: string | null
+          hospital_verified?: boolean
           id?: string
           language?: string | null
           medications?: string[] | null
@@ -325,6 +328,7 @@ export type Database = {
           relationship: string
         }[]
       }
+      is_verified_hospital: { Args: { _user_id: string }; Returns: boolean }
       resolve_emergency_case: {
         Args: { incident_id: string }
         Returns: undefined
