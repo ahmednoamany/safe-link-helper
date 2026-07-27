@@ -124,7 +124,7 @@ const HistoryPage = () => {
             <div className="w-20 h-20 bg-secondary rounded-full flex items-center justify-center mx-auto mb-4">
               <Clock className="w-10 h-10 text-muted-foreground" />
             </div>
-            <h3 className="text-lg font-semibold text-foreground mb-2">No history yet</h3>
+            <h2 className="text-lg font-semibold text-foreground mb-2">No history yet</h2>
             <p className="text-muted-foreground">Your emergency alerts will appear here</p>
           </div>
         )}

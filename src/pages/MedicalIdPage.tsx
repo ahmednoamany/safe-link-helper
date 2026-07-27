@@ -63,13 +63,13 @@ const MedicalIdPage = () => {
       <div className="page-container" dir={isRTL ? "rtl" : "ltr"}>
         {/* Header */}
         <div className="page-header justify-between">
-          <button onClick={() => navigate(-1)} className="icon-button text-foreground hover:bg-secondary">
+          <button onClick={() => navigate(-1)} aria-label={isRTL ? "رجوع" : "Go back"} className="icon-button text-foreground hover:bg-secondary">
             <ChevronLeft className={`w-6 h-6 ${isRTL ? "rotate-180" : ""}`} />
           </button>
           <h1 className="text-xl font-bold text-foreground">Medical ID</h1>
           <Dialog>
             <DialogTrigger asChild>
-              <button className="icon-button text-primary hover:bg-primary/10">
+              <button aria-label={isRTL ? "مشاركة رمز QR" : "Share Medical ID QR code"} className="icon-button text-primary hover:bg-primary/10">
                 <QrCode className="w-5 h-5" />
               </button>
             </DialogTrigger>
