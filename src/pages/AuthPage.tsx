@@ -594,7 +594,7 @@ const AuthPage = () => {
           </p>
         )}
       </div>
-    </div>
+    </main>
   );
 };
 
