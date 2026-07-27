@@ -112,6 +112,7 @@ const PrivacyPolicyPage = () => {
         <div className="page-header">
           <button
             onClick={() => navigate(-1)}
+            aria-label="Go back"
             className="icon-button text-foreground hover:bg-secondary"
           >
             <ChevronLeft className="w-6 h-6" />
