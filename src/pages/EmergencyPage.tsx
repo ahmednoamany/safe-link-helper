@@ -71,10 +71,19 @@ const EmergencyPage = () => {
 
   // Bystander Voice Guide
   const toggleVoiceGuide = useCallback(() => {
+    const synth = typeof window !== 'undefined' ? window.speechSynthesis : undefined;
+    const canSpeak = !!synth && typeof SpeechSynthesisUtterance !== 'undefined';
+
     if (voiceGuideActive) {
       setVoiceGuideActive(false);
-      window.speechSynthesis.cancel();
+      synth?.cancel();
     } else {
+      if (!canSpeak) {
+        // Voice unsupported: fall back to visual step-through
+        setVoiceGuideActive(true);
+        setCurrentMessage(0);
+        return;
+      }
       setVoiceGuideActive(true);
       const speakMessage = (index: number) => {
         if (index >= BYSTANDER_MESSAGES.length) {
@@ -90,7 +99,7 @@ const EmergencyPage = () => {
           setTimeout(() => speakMessage(index + 1), 2000);
         };
         speechRef.current = utterance;
-        window.speechSynthesis.speak(utterance);
+        synth.speak(utterance);
       };
       speakMessage(0);
     }
@@ -99,7 +108,7 @@ const EmergencyPage = () => {
   // Cleanup voice on unmount
   useEffect(() => {
     return () => {
-      window.speechSynthesis.cancel();
+      if (typeof window !== 'undefined') window.speechSynthesis?.cancel();
     };
   }, []);
 
@@ -108,9 +117,10 @@ const EmergencyPage = () => {
     setBeaconActive(false);
     if (beaconRef.current) clearInterval(beaconRef.current);
     document.body.style.backgroundColor = '';
-    window.speechSynthesis.cancel();
+    window.speechSynthesis?.cancel();
     navigate('/home');
   };
+
 
   const primaryContact = contacts.find((c) => c.isPrimary) || contacts[0];
   const formatTime = (num: number) => num.toString().padStart(2, '0');
