@@ -1,0 +1,14 @@
+# RescueLink
+
+> Emergency SOS and Medical ID app: one-tap alerts with live location to family, volunteer rescuers and hospitals.
+
+RescueLink is a bilingual (Arabic/English) personal safety app. Users store a Medical ID
+(blood type, allergies, medications, chronic conditions) and emergency contacts, then trigger
+an SOS by long press, panic mode, silent SOS or automatic fall detection. Alerts carry live
+GPS location by SMS and push to contacts and to a real-time hospital dashboard. Most of the
+app is behind sign-in and is not publicly crawlable.
+
+## Pages
+
+- [Home](/): Sign in or create a RescueLink account.
+- [Privacy Policy](/privacy): How location, medical and contact data are stored and shared.
