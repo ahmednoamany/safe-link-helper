@@ -1,6 +1,6 @@
 import { useState, useEffect, useCallback, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Phone, MapPin, Home, Shield, Volume2, VolumeX, Flashlight } from 'lucide-react';
+import { Phone, MapPin, Home, Shield, Volume2, VolumeX, Flashlight, ChevronLeft, ChevronRight } from 'lucide-react';
 import Layout from '@/components/Layout';
 import { useApp } from '@/context/AppContext';
 import { Button } from '@/components/ui/button';
@@ -16,15 +16,42 @@ const BYSTANDER_MESSAGES = [
   "If the patient is not breathing, begin CPR: 30 compressions, 2 breaths.",
 ];
 
+const getSpeechSynthesis = (): SpeechSynthesis | null => {
+  try {
+    if (typeof window === 'undefined') return null;
+    const browserWindow = window as Window & { webkitSpeechSynthesis?: SpeechSynthesis };
+    const synth = browserWindow.speechSynthesis ?? browserWindow.webkitSpeechSynthesis;
+    return synth && typeof synth.cancel === 'function' && typeof synth.speak === 'function'
+      ? synth
+      : null;
+  } catch {
+    return null;
+  }
+};
+
+const safelyCancelSpeech = () => {
+  const synth = getSpeechSynthesis();
+  if (!synth) return false;
+  try {
+    synth.cancel();
+    return true;
+  } catch {
+    return false;
+  }
+};
+
 const EmergencyPage = () => {
   const navigate = useNavigate();
   const { emergencyStartTime, setIsEmergencyActive, contacts } = useApp();
   const [elapsedTime, setElapsedTime] = useState({ minutes: 0, seconds: 0 });
   const [beaconActive, setBeaconActive] = useState(false);
   const [voiceGuideActive, setVoiceGuideActive] = useState(false);
+  const [guidanceMode, setGuidanceMode] = useState<'voice' | 'visual' | null>(null);
   const [currentMessage, setCurrentMessage] = useState(0);
   const beaconRef = useRef<ReturnType<typeof setInterval> | null>(null);
   const speechRef = useRef<SpeechSynthesisUtterance | null>(null);
+  const speechTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const guideSessionRef = useRef(0);
 
   useEffect(() => {
     if (!emergencyStartTime) {
@@ -71,44 +98,74 @@ const EmergencyPage = () => {
 
   // Bystander Voice Guide
   const toggleVoiceGuide = useCallback(() => {
-    const synth = typeof window !== 'undefined' ? window.speechSynthesis : undefined;
-    const canSpeak = !!synth && typeof SpeechSynthesisUtterance !== 'undefined';
-
     if (voiceGuideActive) {
+      guideSessionRef.current += 1;
+      if (speechTimerRef.current) clearTimeout(speechTimerRef.current);
+      speechTimerRef.current = null;
       setVoiceGuideActive(false);
-      synth?.cancel();
-    } else {
-      if (!canSpeak) {
-        // Voice unsupported: fall back to visual step-through
-        setVoiceGuideActive(true);
-        setCurrentMessage(0);
+      setGuidanceMode(null);
+      safelyCancelSpeech();
+      return;
+    }
+
+    setVoiceGuideActive(true);
+    setCurrentMessage(0);
+    const session = ++guideSessionRef.current;
+    const synth = getSpeechSynthesis();
+    const UtteranceConstructor = typeof SpeechSynthesisUtterance === 'undefined'
+      ? null
+      : SpeechSynthesisUtterance;
+
+    const showVisualFallback = () => {
+      if (guideSessionRef.current !== session) return;
+      if (speechTimerRef.current) clearTimeout(speechTimerRef.current);
+      speechTimerRef.current = null;
+      safelyCancelSpeech();
+      setGuidanceMode('visual');
+    };
+
+    if (!synth || !UtteranceConstructor) {
+      setGuidanceMode('visual');
+      return;
+    }
+
+    setGuidanceMode('voice');
+    const speakMessage = (index: number) => {
+      if (guideSessionRef.current !== session) return;
+      if (index >= BYSTANDER_MESSAGES.length) {
+        setVoiceGuideActive(false);
+        setGuidanceMode(null);
         return;
       }
-      setVoiceGuideActive(true);
-      const speakMessage = (index: number) => {
-        if (index >= BYSTANDER_MESSAGES.length) {
-          setVoiceGuideActive(false);
-          return;
-        }
-        setCurrentMessage(index);
-        const utterance = new SpeechSynthesisUtterance(BYSTANDER_MESSAGES[index]);
+
+      setCurrentMessage(index);
+      try {
+        const utterance = new UtteranceConstructor(BYSTANDER_MESSAGES[index]);
         utterance.rate = 0.85;
         utterance.volume = 1;
         utterance.pitch = 1;
+        utterance.onerror = showVisualFallback;
         utterance.onend = () => {
-          setTimeout(() => speakMessage(index + 1), 2000);
+          if (guideSessionRef.current !== session) return;
+          speechTimerRef.current = setTimeout(() => speakMessage(index + 1), 2000);
         };
         speechRef.current = utterance;
         synth.speak(utterance);
-      };
-      speakMessage(0);
-    }
+      } catch {
+        showVisualFallback();
+      }
+    };
+
+    safelyCancelSpeech();
+    speakMessage(0);
   }, [voiceGuideActive]);
 
   // Cleanup voice on unmount
   useEffect(() => {
     return () => {
-      if (typeof window !== 'undefined') window.speechSynthesis?.cancel();
+      guideSessionRef.current += 1;
+      if (speechTimerRef.current) clearTimeout(speechTimerRef.current);
+      safelyCancelSpeech();
     };
   }, []);
 
@@ -117,7 +174,9 @@ const EmergencyPage = () => {
     setBeaconActive(false);
     if (beaconRef.current) clearInterval(beaconRef.current);
     document.body.style.backgroundColor = '';
-    window.speechSynthesis?.cancel();
+    guideSessionRef.current += 1;
+    if (speechTimerRef.current) clearTimeout(speechTimerRef.current);
+    safelyCancelSpeech();
     navigate('/home');
   };
 
@@ -200,11 +259,42 @@ const EmergencyPage = () => {
         {voiceGuideActive && (
           <div className="mb-6 p-4 bg-primary/5 border border-primary/20 rounded-2xl fade-in">
             <p className="text-xs font-semibold text-primary mb-1 flex items-center gap-1">
-              <Volume2 className="w-3 h-3" /> Bystander Instructions
+              {guidanceMode === 'visual' ? <VolumeX className="w-3 h-3" /> : <Volume2 className="w-3 h-3" />}
+              {guidanceMode === 'visual' ? 'Visual Bystander Instructions' : 'Bystander Instructions'}
             </p>
+            {guidanceMode === 'visual' && (
+              <p className="text-xs text-muted-foreground mb-2">
+                Audio guidance isn’t available here. Follow each step on screen.
+              </p>
+            )}
             <p className="text-sm text-foreground font-medium">
               {BYSTANDER_MESSAGES[currentMessage]}
             </p>
+            {guidanceMode === 'visual' && (
+              <div className="flex items-center justify-between gap-3 mt-4">
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={() => setCurrentMessage((index) => Math.max(0, index - 1))}
+                  disabled={currentMessage === 0}
+                >
+                  <ChevronLeft className="w-4 h-4 mr-1" /> Previous
+                </Button>
+                <span className="text-xs text-muted-foreground tabular-nums">
+                  {currentMessage + 1} / {BYSTANDER_MESSAGES.length}
+                </span>
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={() => setCurrentMessage((index) => Math.min(BYSTANDER_MESSAGES.length - 1, index + 1))}
+                  disabled={currentMessage === BYSTANDER_MESSAGES.length - 1}
+                >
+                  Next <ChevronRight className="w-4 h-4 ml-1" />
+                </Button>
+              </div>
+            )}
           </div>
         )}
 
