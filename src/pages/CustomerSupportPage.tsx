@@ -51,14 +51,14 @@ const CustomerSupportPage = () => {
     {
       icon: Mail,
       title: t('supportEmail'),
-      subtitle: 'support@rescuelink.app',
-      action: () => window.open('mailto:support@rescuelink.app'),
+      subtitle: 'nnnahmed221@gmail.com',
+      action: () => window.open('mailto:nnnahmed221@gmail.com'),
     },
     {
       icon: Phone,
       title: t('supportPhone'),
-      subtitle: '+966 50 000 0000',
-      action: () => window.open('tel:+966500000000'),
+      subtitle: '+201065045942',
+      action: () => window.open('tel:+201065045942'),
     },
     {
       icon: MessageCircle,

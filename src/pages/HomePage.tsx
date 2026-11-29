@@ -80,6 +80,10 @@ const HomePage = () => {
     setIsEmergencyActive(true);
     setEmergencyStartTime(new Date());
     sendEmergencyNotification();
+    toast({
+      title: isRTL ? 'جارٍ إرسال الاستغاثة' : 'Sending emergency alert',
+      description: isRTL ? 'جارٍ تسجيل البلاغ للمستشفى...' : 'Registering the incident for the hospital...',
+    });
 
     // ★ INSERT incident into DB so hospital dashboard receives it
     console.log('[SOS] Inserting emergency incident into database...');
@@ -91,21 +95,32 @@ const HomePage = () => {
     });
     console.log('[SOS] Incident created:', incident);
 
-    try {
-      await startRecording('audio');
-      setTimeout(async () => { await stopRecording(); }, 30000);
-    } catch (e) { console.warn('Recording failed:', e); }
+    if (!incident) {
+      setIsEmergencyActive(false);
+      setEmergencyStartTime(null);
+      toast({
+        title: isRTL ? 'تعذر تسجيل البلاغ' : 'Alert could not be confirmed',
+        description: isRTL ? 'اتصل بالإسعاف على 123 إذا كنت بحاجة لمساعدة فورية.' : 'Call 123 for immediate help if needed.',
+        variant: 'destructive',
+      });
+      return;
+    }
+
+    navigate('/emergency');
+
+    void startRecording('audio')
+      .then(() => { setTimeout(() => { void stopRecording(); }, 30000); })
+      .catch((error) => console.warn('Recording failed:', error));
 
     const withPhone = appContacts.filter(c => c.phone);
     if (withPhone.length > 0) {
-      await sendEmergencySMS(
+      void sendEmergencySMS(
         withPhone.map(c => ({ name: c.name, phone: c.phone })),
         user.fullName,
         location || undefined,
-      );
+      ).catch((error) => console.warn('Emergency contact notification failed:', error));
     }
-    navigate('/emergency');
-  }, [appContacts, user.fullName, location, sendEmergencySMS, sendEmergencyNotification, setIsEmergencyActive, setEmergencyStartTime, navigate, startRecording, stopRecording, createIncident]);
+  }, [appContacts, user.fullName, location, sendEmergencySMS, sendEmergencyNotification, setIsEmergencyActive, setEmergencyStartTime, navigate, startRecording, stopRecording, createIncident, toast, isRTL]);
 
   /* ─── Safety callbacks ─── */
   const handleFallDetected = useCallback(() => { setSafetyAlertType('fall'); setSafetyDialogOpen(true); }, []);
@@ -129,9 +144,16 @@ const HomePage = () => {
   }, []);
 
   const handleSOSUp = useCallback(() => {
+    const wasReleasedBeforeHold = longPressRef.current !== null && sosCountdown === null;
     setIsLongPressing(false);
     if (longPressRef.current) { clearTimeout(longPressRef.current); longPressRef.current = null; }
-  }, []);
+    if (wasReleasedBeforeHold) {
+      toast({
+        title: isRTL ? 'اضغط مع الاستمرار لتفعيل الطوارئ' : 'Press and hold to activate SOS',
+        description: isRTL ? 'استمر بالضغط حتى يبدأ العد التنازلي.' : 'Keep holding until the countdown begins.',
+      });
+    }
+  }, [isRTL, sosCountdown, toast]);
 
   const handleCancelSOS = useCallback(() => {
     setSosCountdown(null);
@@ -241,11 +263,11 @@ const HomePage = () => {
           ) : (
             <button
               className={`sos-button w-36 h-36 flex flex-col items-center justify-center transition-transform ${isLongPressing ? 'scale-110' : 'active:scale-95'}`}
-              onTouchStart={handleSOSDown}
-              onTouchEnd={handleSOSUp}
-              onMouseDown={handleSOSDown}
-              onMouseUp={handleSOSUp}
-              onMouseLeave={handleSOSUp}
+              type="button"
+              onPointerDown={handleSOSDown}
+              onPointerUp={handleSOSUp}
+              onPointerCancel={handleSOSUp}
+              onPointerLeave={handleSOSUp}
             >
               <MapPin className="w-8 h-8 mb-1" />
               <span className="text-2xl font-bold">SOS</span>
