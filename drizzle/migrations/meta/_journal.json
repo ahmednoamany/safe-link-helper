@@ -8,6 +8,13 @@
       "when": 1796074527226,
       "tag": "0000_verify_test_hospital_account",
       "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "7",
+      "when": 1796401101459,
+      "tag": "0001_auto_verify_hospital_accounts",
+      "breakpoints": true
     }
   ]
 }

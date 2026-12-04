@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import { useNavigate } from "react-router-dom";
 import { supabase } from "@/integrations/supabase/client-safe";
 import { Button } from "@/components/ui/button";
@@ -56,6 +56,7 @@ const AuthPage = () => {
   const [loading, setLoading] = useState(false);
   const [salatCount, setSalatCount] = useState(0);
   const [salatRequiredConfirmed, setSalatRequiredConfirmed] = useState(false);
+  const signingUpRef = useRef(false);
   
   const navigate = useNavigate();
   const { toast } = useToast();
@@ -76,13 +77,13 @@ const AuthPage = () => {
 
   useEffect(() => {
     const { data: { subscription } } = supabase.auth.onAuthStateChange(async (event, session) => {
-      if (session?.user && event === 'SIGNED_IN') {
+      if (session?.user && event === 'SIGNED_IN' && !signingUpRef.current) {
         await redirectByRole(session.user.id);
       }
     });
 
     supabase.auth.getSession().then(async ({ data: { session } }) => {
-      if (session?.user) {
+      if (session?.user && !signingUpRef.current) {
         await redirectByRole(session.user.id);
       }
     });
@@ -217,6 +218,7 @@ const AuthPage = () => {
           }
         }
 
+        signingUpRef.current = true;
         const { data, error } = await supabase.auth.signUp({
           email,
           password,
@@ -227,45 +229,50 @@ const AuthPage = () => {
         });
 
         if (error) throw error;
-
-        if (data.user) {
-          const profileData: Record<string, unknown> = {
-            user_id: data.user.id,
-            full_name: fullName,
-            phone,
-            user_role: userRole,
-          };
-
-          if (userRole === 'patient') {
-            profileData.age = Number(age);
-            profileData.blood_type = bloodType;
-            profileData.chronic_conditions = parseCommaList(chronicConditions);
-            profileData.allergies = parseCommaList(allergies);
-            profileData.medications = parseCommaList(medications);
-            profileData.emergency_notes = (emergencyNotes ?? "").trim() || null;
-            profileData.national_id = nationalId;
-          }
-
-          if (userRole === 'hospital') {
-            profileData.facility_license = facilityLicense;
-            profileData.city = hospitalCity;
-          }
-
-          await supabase.from("profiles").insert([profileData]);
+        if (!data.session) {
+          toast({
+            title: "تحقق من بريدك الإلكتروني",
+            description: "أكد بريدك الإلكتروني ثم سجّل الدخول.",
+          });
+          setIsLogin(true);
+          return;
         }
+
+        if (!data.user) throw new Error("تعذر إنشاء الحساب");
+
+        const profileData: Record<string, unknown> = {
+          user_id: data.user.id,
+          full_name: fullName,
+          phone,
+          user_role: userRole,
+        };
+
+        if (userRole === 'patient') {
+          profileData.age = Number(age);
+          profileData.blood_type = bloodType;
+          profileData.chronic_conditions = parseCommaList(chronicConditions);
+          profileData.allergies = parseCommaList(allergies);
+          profileData.medications = parseCommaList(medications);
+          profileData.emergency_notes = (emergencyNotes ?? "").trim() || null;
+          profileData.national_id = nationalId;
+        }
+
+        if (userRole === 'hospital') {
+          profileData.facility_license = facilityLicense;
+          profileData.city = hospitalCity;
+        }
+
+        const { error: profileError } = await supabase
+          .from("profiles")
+          .upsert(profileData, { onConflict: 'user_id' });
+        if (profileError) throw profileError;
 
         toast({
           title: "تم إنشاء الحساب بنجاح",
           description: "مرحباً بك في RescueLink",
         });
 
-        if (data.user) {
-          if (userRole === 'hospital') {
-            navigate("/hospital-dashboard");
-          } else {
-            navigate("/home");
-          }
-        }
+        navigate(userRole === 'hospital' ? "/hospital-dashboard" : "/home");
       }
     } catch (error: any) {
       toast({
@@ -279,6 +286,7 @@ const AuthPage = () => {
         variant: "destructive",
       });
     } finally {
+      signingUpRef.current = false;
       setLoading(false);
     }
   };

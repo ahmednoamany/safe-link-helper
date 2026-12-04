@@ -27,6 +27,7 @@ export type Database = {
           updated_at: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           avatar?: string | null
           created_at?: string
@@ -67,6 +68,7 @@ export type Database = {
           status: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           description?: string | null
@@ -105,6 +107,7 @@ export type Database = {
           type: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           duration_seconds?: number | null
@@ -136,6 +139,7 @@ export type Database = {
           storage_path: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           category?: string | null
           created_at?: string
@@ -181,6 +185,7 @@ export type Database = {
           user_id: string | null
           user_role: string
         }
+        ComputedFields: never
         Insert: {
           accessibility_mode?: string | null
           age?: number | null
@@ -241,6 +246,7 @@ export type Database = {
           total_rescues: number | null
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           certifications?: string[] | null
           created_at?: string
@@ -276,6 +282,7 @@ export type Database = {
           recipient: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           id?: string
@@ -300,7 +307,7 @@ export type Database = {
         Returns: undefined
       }
       get_active_incidents_with_profiles: {
-        Args: never
+        Args: Record<PropertyKey, never>
         Returns: {
           allergies: string[]
           blood_type: string

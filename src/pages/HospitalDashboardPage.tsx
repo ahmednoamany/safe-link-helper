@@ -170,6 +170,12 @@ const HospitalDashboardPage = () => {
   // Initial fetch
   useEffect(() => { fetchIncidents(); }, [fetchIncidents]);
 
+  // Poll periodically as a fallback if realtime delivery is interrupted.
+  useEffect(() => {
+    const intervalId = window.setInterval(() => { void fetchIncidents(); }, 10_000);
+    return () => window.clearInterval(intervalId);
+  }, [fetchIncidents]);
+
   // Realtime listener — stable, no dependency on fetchIncidents to avoid re-subscribing
   useEffect(() => {
     console.log('[Dashboard] Setting up realtime listener...');

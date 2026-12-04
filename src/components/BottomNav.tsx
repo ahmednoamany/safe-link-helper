@@ -1,6 +1,5 @@
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { Home, Users, Shield, Settings, Crown } from 'lucide-react';
-import { useSubscription } from '@/context/SubscriptionContext';
 import { useApp } from '@/context/AppContext';
 import { useState, useRef, useCallback } from 'react';
 import { useToast } from '@/hooks/use-toast';
@@ -9,7 +8,6 @@ import { useRescueNetwork } from '@/hooks/useRescueNetwork';
 const BottomNav = () => {
   const location = useLocation();
   const navigate = useNavigate();
-  const { subscription } = useSubscription();
   const { user, language, setIsEmergencyActive, setEmergencyStartTime } = useApp();
   const { toast } = useToast();
   const { createIncident } = useRescueNetwork();
@@ -21,7 +19,7 @@ const BottomNav = () => {
     { path: '/home', icon: Home, label: 'Home' },
     { path: '/family-link', icon: Users, label: 'Family' },
     { path: '/medical-id', icon: Shield, label: 'Medical ID' },
-    { path: subscription.isPremium ? '/settings' : '/premium', icon: subscription.isPremium ? Settings : Crown, label: subscription.isPremium ? 'Settings' : 'Upgrade' },
+    { path: '/settings', icon: Settings, label: 'Settings' },
   ];
 
   const isActive = (path: string) => location.pathname === path;

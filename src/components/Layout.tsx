@@ -8,8 +8,8 @@ interface LayoutProps {
 
 const Layout = ({ children, showNav = true }: LayoutProps) => {
   return (
-    <div className="min-h-screen bg-background">
-      <div className="max-w-md mx-auto relative min-h-screen">
+    <div className="min-h-[100dvh] bg-background">
+      <div className="max-w-md mx-auto relative min-h-[100dvh]">
         <main>{children}</main>
         {showNav && <BottomNav />}
       </div>

@@ -3,7 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import {
   Bell, MapPin, Plus, Shield, Phone, Activity, Droplets,
   Heart, Clock, Smartphone, Sun, Moon, X, User, Fingerprint,
-  AlertTriangle, ChevronRight, Lock,
+  AlertTriangle, ChevronRight, LogOut,
 } from 'lucide-react';
 import Layout from '@/components/Layout';
 import { SafetyCheckDialog } from '@/components/SafetyCheckDialog';
@@ -20,6 +20,7 @@ import { useToast } from '@/hooks/use-toast';
 import { useTranslation } from '@/lib/translations';
 import { useIncidentRecording } from '@/hooks/useIncidentRecording';
 import { useRescueNetwork } from '@/hooks/useRescueNetwork';
+import { supabase } from '@/integrations/supabase/client-safe';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
@@ -38,6 +39,11 @@ const HomePage = () => {
   const { t } = useTranslation(language);
   const { toggleTheme, isDark } = useTheme();
   const isRTL = language === 'ar';
+
+  const handleLogout = async () => {
+    await supabase.auth.signOut();
+    navigate('/auth');
+  };
 
   // Emergency contacts from DB
   const {
@@ -235,15 +241,18 @@ const HomePage = () => {
             >
               <Bell className="w-4 h-4" />
             </button>
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              onClick={handleLogout}
+              aria-label="خروج"
+              className="h-9 gap-1 px-2 text-destructive hover:bg-destructive/10 hover:text-destructive"
+            >
+              <LogOut className="w-4 h-4" />
+              <span>خروج</span>
+            </Button>
           </div>
-        </div>
-
-        {/* ─── Encryption badge ─── */}
-        <div className="flex items-center justify-center mb-4">
-          <Badge variant="outline" className="gap-1.5 text-[10px] tracking-wide border-success/30 text-success bg-success/5">
-            <Lock className="w-3 h-3" />
-            {isRTL ? 'تشفير من طرف لطرف' : 'End-to-End Encrypted'}
-          </Badge>
         </div>
 
         {/* ─── SOS Button ─── */}

@@ -95,6 +95,11 @@
 
   html {
     font-family: 'Inter', sans-serif;
+    overflow-y: auto;
+  }
+
+  #root {
+    min-height: 100dvh;
   }
 
   body {
@@ -185,7 +190,8 @@
   }
 
   .page-container {
-    @apply min-h-screen bg-background pb-24;
+    @apply bg-background pb-24;
+    min-height: 100dvh;
   }
 
   .page-header {
